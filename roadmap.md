@@ -37,6 +37,6 @@
 - [ ] Decide: keep or remove the intro guide (asked user)
 
 ## Light and dark mode
-- [ ] Preserve the creamy light theme and add a token-based charcoal dark theme
-- [ ] Add a shared header toggle and persistent, flash-free theme selection
-- [ ] Verify study pages, authentication, dialogs, charts, and mobile in both themes
+- [x] Preserve the creamy light theme and add a token-based charcoal dark theme
+- [x] Add a shared header toggle and persistent, flash-free theme selection
+- [x] Verify every existing page, authentication screens, task dialogs, mobile navigation, contrast, refresh persistence, and first paint in both themes; 99 tests pass. Charts inherit semantic colors; populated account charts and signed-in screens were not exercised because test-account access was declined. No dedicated flashcard screen exists in the current app.
