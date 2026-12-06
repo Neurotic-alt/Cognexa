@@ -3,6 +3,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { AppSidebar } from "./AppSidebar";
 import { Logo } from "./Logo";
 import { WelcomeGate } from "./WelcomeGate";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -16,6 +17,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="text-muted-foreground hover:text-foreground"
             />
             <Logo className="md:hidden" />
+            <div className="ml-auto"><ThemeToggle /></div>
           </header>
           <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <WelcomeGate>{children}</WelcomeGate>

@@ -118,11 +118,11 @@ export function IntroGuide() {
             height: rect.height + 12,
             outline: "2px solid var(--primary)",
             outlineOffset: "3px",
-            boxShadow: "0 0 0 9999px rgba(31, 27, 22, 0.55)",
+            boxShadow: "0 0 0 9999px var(--overlay)",
           }}
         />
       ) : (
-        <div aria-hidden className="fixed inset-0 z-[99] bg-foreground/50" />
+        <div aria-hidden className="fixed inset-0 z-[99] bg-overlay" />
       )}
 
       <div

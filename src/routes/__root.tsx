@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  ScriptOnce,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
@@ -17,6 +18,8 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { backend } from "@/lib/data/backend";
 import { startSync, stopSync } from "@/lib/data/cloud-sync";
 import { accountName } from "@/lib/greeting";
+import { ThemeProvider, useTheme } from "@/components/app/ThemeProvider";
+import { THEME_BOOTSTRAP } from "@/lib/theme";
 
 function NotFoundComponent() {
   return (
@@ -92,7 +95,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "Cognexa helps students aged 13–18 plan revision, practise with quizzes and track progress.",
       },
-      { name: "theme-color", content: "#D8A7CB" },
+      { name: "theme-color", content: "#f7f3eb", media: "(prefers-color-scheme: light)" },
+      { name: "theme-color", content: "oklch(0.19 0.012 270)", media: "(prefers-color-scheme: dark)" },
       { property: "og:title", content: "Cognexa — AI learning companion for students" },
       {
         property: "og:description",
@@ -123,8 +127,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <ScriptOnce>{THEME_BOOTSTRAP}</ScriptOnce>
         <HeadContent />
       </head>
       <body>
@@ -161,12 +166,19 @@ function RootComponent() {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AppShell>
-        <Outlet />
-      </AppShell>
-      <Toaster theme="light" position="bottom-right" />
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <AppShell>
+          <Outlet />
+        </AppShell>
+        <ThemedToaster />
+      </QueryClientProvider>
+    </ThemeProvider>
   );
+}
+
+function ThemedToaster() {
+  const { theme } = useTheme();
+  return <Toaster theme={theme} position="bottom-right" />;
 }

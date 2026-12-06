@@ -35,3 +35,8 @@
 ## Stopped on request (16:19 UTC)
 - [x] Intro guide: five-step tour, shown once, Restart Guide in Settings
 - [ ] Decide: keep or remove the intro guide (asked user)
+
+## Light and dark mode
+- [ ] Preserve the creamy light theme and add a token-based charcoal dark theme
+- [ ] Add a shared header toggle and persistent, flash-free theme selection
+- [ ] Verify study pages, authentication, dialogs, charts, and mobile in both themes

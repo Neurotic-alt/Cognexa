@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { backend } from "@/lib/data/backend";
 import { IntroGuide } from "./IntroGuide";
 import { Logo } from "./Logo";
+import { ThemeToggle } from "./ThemeToggle";
 
 const GUEST_KEY = "cognexa-guest";
 const OPEN_PATHS = ["/auth", "/reset-password"];
@@ -46,6 +47,9 @@ export function WelcomeGate({ children }: { children: ReactNode }) {
   const guest = () => { window.localStorage.setItem(GUEST_KEY, "1"); setState("in"); };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6">
+      <header className="absolute inset-x-0 top-0 flex h-14 items-center justify-end px-4">
+        <ThemeToggle />
+      </header>
       <div className="w-full max-w-sm rounded-2xl border bg-card p-8 text-center shadow-card">
         <Logo className="justify-center" />
         <h1 className="mt-6 font-display text-2xl font-semibold tracking-tight">Welcome to Cognexa</h1>

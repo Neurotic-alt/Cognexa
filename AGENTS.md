@@ -46,3 +46,4 @@ use the editor.
 - Live AI server functions (Companion, Quiz Studio, materials) require sign-in via requireSupabaseAuth; why: visitors must not spend metered AI credits.
 - The welcome gate lives in src/components/app/WelcomeGate.tsx inside AppShell; guest choice is a localStorage flag; why: one entry point, /auth and /reset-password stay open.
 - Companion's "Practice this topic" topic detection is a pure keyword/topic matcher in `src/lib/practice-topic.ts` and opens /quiz via search params (customTopic, count); why: no extra AI call per answer.
+- Theme selection uses the shared ThemeProvider and local browser preference, with a pre-paint ScriptOnce in the root document and semantic light/dark CSS tokens; why: every page and portal shares one theme without account dependencies or initial flashing.
