@@ -1,7 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { backend } from "./backend";
 import type { Json } from "@/integrations/supabase/types";
-import { resetAllStores, type PersistentStore } from "../store";
+import {
+  resetAllStores,
+  setAllStoresScope,
+  type PersistentStore,
+} from "../store";
 import {
   questionHistoryStore,
   activityStore,
@@ -31,6 +35,7 @@ const SYNCED: Record<string, PersistentStore<unknown>> = {
 } as Record<string, PersistentStore<unknown>>;
 
 const SAVE_DELAY_MS = 800;
+const RETRY_DELAYS_MS = [1000, 2000, 4000] as const;
 
 export type SyncState = "guest" | "loading" | "saving" | "saved" | "error";
 interface SyncStatus {
@@ -40,18 +45,33 @@ interface SyncStatus {
   name: string | null;
 }
 
+interface SaveJob {
+  uid: string;
+  key: string;
+  data: Json;
+  attempt: number;
+  revision: number;
+  generation: number;
+}
+
 let status: SyncStatus = { state: "guest", email: null, name: null };
 const listeners = new Set<() => void>();
 const setStatus = (next: Partial<SyncStatus>) => {
   status = { ...status, ...next };
-  listeners.forEach((l) => l());
+  listeners.forEach((listener) => listener());
 };
 
 let userId: string | null = null;
+let generation = 0;
 let applyingRemote = false;
 let unsubscribers: (() => void)[] = [];
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+const scheduledJobs = new Map<string, SaveJob>();
+const revisions = new Map<string, number>();
+const inFlight = new Map<string, symbol>();
 let pending = 0;
+
+const jobId = (uid: string, key: string) => `${uid}:${key}`;
 
 function valueFor(key: string): Json {
   const store = SYNCED[key];
@@ -61,104 +81,206 @@ function valueFor(key: string): Json {
   return store.get() as Json;
 }
 
-async function save(key: string) {
-  const uid = userId;
+function schedule(job: SaveJob, delay: number) {
+  const id = jobId(job.uid, job.key);
+  clearTimeout(timers.get(id));
+  scheduledJobs.set(id, job);
+  timers.set(
+    id,
+    setTimeout(() => {
+      timers.delete(id);
+      scheduledJobs.delete(id);
+      void save(job);
+    }, delay),
+  );
+}
+
+function isCurrent(job: SaveJob) {
+  return (
+    job.uid === userId &&
+    job.generation === generation &&
+    revisions.get(jobId(job.uid, job.key)) === job.revision
+  );
+}
+
+async function save(job: SaveJob) {
+  if (!isCurrent(job)) return;
+  const id = jobId(job.uid, job.key);
+  // Serialize writes for one account/key so an older response cannot overwrite a newer one.
+  if (inFlight.has(id)) {
+    schedule(job, SAVE_DELAY_MS);
+    return;
+  }
   const db = backend();
-  if (!uid || !db) return;
+  if (!db) return;
+
+  const token = Symbol(id);
+  inFlight.set(id, token);
   pending += 1;
   setStatus({ state: "saving" });
-  const { error } = await db
-    .from("student_data")
-    .upsert({ user_id: uid, key, data: valueFor(key) }, { onConflict: "user_id,key" });
-  pending -= 1;
-  if (uid !== userId) return;
+  let error: { message: string } | null = null;
+  try {
+    const result = await db
+      .from("student_data")
+      .upsert(
+        { user_id: job.uid, key: job.key, data: job.data },
+        { onConflict: "user_id,key" },
+      );
+    error = result.error;
+  } catch (caught) {
+    error = { message: caught instanceof Error ? caught.message : "Network request failed" };
+  } finally {
+    pending -= 1;
+    if (inFlight.get(id) === token) inFlight.delete(id);
+  }
+
+  // The request was explicitly addressed to job.uid. Never retarget it to a newer login.
+  if (!isCurrent(job)) return;
   if (error) {
-    console.error("[sync] save failed", key, error.message);
-    setStatus({ state: "error" });
-  } else if (pending === 0) {
+    console.error("[sync] save failed", job.key, error.message);
+    const delay = RETRY_DELAYS_MS[job.attempt];
+    if (delay !== undefined) {
+      schedule({ ...job, attempt: job.attempt + 1 }, delay);
+    } else {
+      setStatus({ state: "error" });
+    }
+  } else if (pending === 0 && timers.size === 0) {
     setStatus({ state: "saved" });
   }
 }
 
-function queueSave(key: string) {
-  clearTimeout(timers.get(key));
-  timers.set(
-    key,
-    setTimeout(() => {
-      timers.delete(key);
-      void save(key);
-    }, SAVE_DELAY_MS),
-  );
+function queueSave(key: string, data: Json = valueFor(key)) {
+  const uid = userId;
+  if (!uid) return;
+  const id = jobId(uid, key);
+  const revision = (revisions.get(id) ?? 0) + 1;
+  revisions.set(id, revision);
+  schedule({ uid, key, data, attempt: 0, revision, generation }, SAVE_DELAY_MS);
 }
 
-function flushAll(): Promise<void[]> {
-  const keys = [...timers.keys()];
-  for (const key of keys) {
-    clearTimeout(timers.get(key));
-    timers.delete(key);
-  }
-  return Promise.all(keys.map((k) => save(k)));
-}
-
-/** Saves anything still waiting, then signs out (which clears this browser's copy). */
-export async function signOutStudent() {
-  await flushAll();
-  const db = backend();
-  if (db) await db.auth.signOut();
-  else stopSync({ clearLocal: true });
-}
-
-const onPageHide = () => void flushAll();
-
-/** Loads the student's saved data, or uploads this browser's data on first sign-in. */
-export async function startSync(uid: string, email: string | null, name: string | null = null) {
-  if (userId === uid) return;
-  const db = backend();
-  if (!db) return;
-  stopSync();
-  userId = uid;
-  setStatus({ state: "loading", email, name });
-
-  const { data, error } = await db.from("student_data").select("key, data").eq("user_id", uid);
-  if (uid !== userId) return;
-  if (error) {
-    console.error("[sync] load failed", error.message);
-    setStatus({ state: "error" });
-    return;
-  }
-
-  const remote = new Map((data ?? []).map((r) => [r.key, r.data]));
-  applyingRemote = true;
-  for (const [key, store] of Object.entries(SYNCED)) {
-    if (remote.has(key)) store.set(() => remote.get(key));
-    else void save(key);
-  }
-  applyingRemote = false;
-
+function subscribeToStores() {
   unsubscribers = Object.entries(SYNCED).map(([key, store]) =>
     store.subscribe(() => {
       if (!applyingRemote && userId) queueSave(key);
     }),
   );
   if (typeof window !== "undefined") window.addEventListener("pagehide", onPageHide);
-  if (pending === 0) setStatus({ state: "saved" });
 }
 
-/** Stops saving. On sign-out the browser copy is cleared so the next person starts fresh. */
-export function stopSync(opts: { clearLocal?: boolean } = {}) {
-  for (const t of timers.values()) clearTimeout(t);
+function flushAll(): Promise<void[]> {
+  const jobs = [...scheduledJobs.values()];
+  for (const timer of timers.values()) clearTimeout(timer);
   timers.clear();
-  unsubscribers.forEach((u) => u());
+  scheduledJobs.clear();
+  return Promise.all(jobs.map((job) => save(job)));
+}
+
+/** Saves anything still waiting, then signs out and drops the account's in-memory data. */
+export async function signOutStudent() {
+  const signingOutUser = userId;
+  await flushAll();
+  const db = backend();
+  try {
+    if (db) await db.auth.signOut();
+  } finally {
+    // The auth listener normally does this; don't clear the guest cache a second time.
+    if (userId === signingOutUser) stopSync({ clearLocal: true });
+  }
+}
+
+const onPageHide = () => void flushAll();
+const wait = (delay: number) => new Promise<void>((resolve) => setTimeout(resolve, delay));
+
+type AccountClient = NonNullable<ReturnType<typeof backend>>;
+
+async function loadRows(db: AccountClient, uid: string, expectedGeneration: number) {
+  for (let attempt = 0; ; attempt += 1) {
+    let data: { key: string; data: Json }[] | null = null;
+    let error: { message: string } | null = null;
+    try {
+      const result = await db.from("student_data").select("key, data").eq("user_id", uid);
+      data = result.data;
+      error = result.error;
+    } catch (caught) {
+      error = { message: caught instanceof Error ? caught.message : "Network request failed" };
+    }
+    if (uid !== userId || expectedGeneration !== generation) return null;
+    if (!error) return data ?? [];
+
+    console.error("[sync] load failed", error.message);
+    const delay = RETRY_DELAYS_MS[attempt];
+    if (delay === undefined) return null;
+    await wait(delay);
+  }
+}
+
+/** Loads the student's saved data, or uploads this browser's data on first sign-in. */
+export async function startSync(uid: string, email: string | null, name: string | null = null) {
+  if (userId === uid) return;
+  const db = backend();
+  if (!db) return;
+
+  const previousUser = userId;
+  // Only a guest's existing work may seed a previously empty account. Never carry A into B.
+  const guestSnapshot = previousUser === null
+    ? Object.fromEntries(Object.keys(SYNCED).map((key) => [key, valueFor(key)]))
+    : null;
+
+  deactivate();
+  userId = uid;
+  const activeGeneration = generation;
+  setAllStoresScope(uid);
+  setStatus({ state: "loading", email, name });
+
+  const data = await loadRows(db, uid, activeGeneration);
+  if (uid !== userId || activeGeneration !== generation) return;
+  if (data === null) {
+    // The per-account browser cache remains usable; later edits can still save and retry.
+    subscribeToStores();
+    setStatus({ state: "error" });
+    return;
+  }
+
+  const remote = new Map(data.map((row) => [row.key, row.data]));
+  applyingRemote = true;
+  try {
+    for (const [key, store] of Object.entries(SYNCED)) {
+      if (remote.has(key)) store.set(() => remote.get(key));
+    }
+  } finally {
+    applyingRemote = false;
+  }
+  subscribeToStores();
+
+  for (const key of Object.keys(SYNCED)) {
+    if (!remote.has(key)) queueSave(key, guestSnapshot?.[key] ?? valueFor(key));
+  }
+  if (pending === 0 && timers.size === 0) setStatus({ state: "saved" });
+}
+
+function deactivate() {
+  generation += 1;
+  for (const timer of timers.values()) clearTimeout(timer);
+  timers.clear();
+  scheduledJobs.clear();
+  revisions.clear();
+  unsubscribers.forEach((unsubscribe) => unsubscribe());
   unsubscribers = [];
   if (typeof window !== "undefined") window.removeEventListener("pagehide", onPageHide);
   userId = null;
+}
+
+/** Stops saving and drops account state. Its cloud rows remain untouched. */
+export function stopSync(opts: { clearLocal?: boolean } = {}) {
+  deactivate();
   if (opts.clearLocal) resetAllStores();
+  setAllStoresScope(null);
   setStatus({ state: "guest", email: null, name: null });
 }
 
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => listeners.delete(l);
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 };
 const guest: SyncStatus = { state: "guest", email: null, name: null };
 

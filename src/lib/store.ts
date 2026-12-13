@@ -10,6 +10,8 @@ export interface PersistentStore<T> {
   get: () => T;
   set: (updater: (prev: T) => T) => void;
   reset: () => void;
+  /** Switches between the guest cache and one signed-in account's private cache. */
+  setScope: (userId: string | null) => void;
   subscribe: (listener: () => void) => () => void;
 }
 
@@ -38,20 +40,37 @@ export function normalizeStored<T>(value: unknown, fallback: () => T): T {
   return value === null || value === undefined ? base : (value as T);
 }
 
+/** String lists need their own normalizer: record-list normalization would discard every string. */
+export function normalizeStringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
 const STORAGE_PREFIX = "revisewise:v1:";
 const registry: PersistentStore<unknown>[] = [];
 
-export function createPersistentStore<T>(key: string, seed: () => T): PersistentStore<T> {
-  const storageKey = STORAGE_PREFIX + key;
+interface StoreOptions {
+  /** Set for string[] stores such as question history and completed mission days. */
+  stringList?: boolean;
+}
+
+export function createPersistentStore<T>(
+  key: string,
+  seed: () => T,
+  options: StoreOptions = {},
+): PersistentStore<T> {
+  let scope: string | null = null;
   let state: T | undefined;
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((l) => l());
+  const storageKey = () => `${STORAGE_PREFIX}${scope ? `user:${scope}:` : ""}${key}`;
+  const normalize = (value: unknown): T =>
+    options.stringList ? (normalizeStringList(value) as unknown as T) : normalizeStored<T>(value, seed);
 
   const get = () => {
     if (state !== undefined) return state;
     try {
-      const raw = window.localStorage.getItem(storageKey);
-      state = raw ? normalizeStored<T>(JSON.parse(raw), seed) : seed();
+      const raw = window.localStorage.getItem(storageKey());
+      state = raw ? normalize(JSON.parse(raw)) : seed();
     } catch {
       state = seed();
     }
@@ -61,9 +80,9 @@ export function createPersistentStore<T>(key: string, seed: () => T): Persistent
   const store: PersistentStore<T> = {
     get,
     set(updater) {
-      state = normalizeStored<T>(updater(get()), seed);
+      state = normalize(updater(get()));
       try {
-        window.localStorage.setItem(storageKey, JSON.stringify(state));
+        window.localStorage.setItem(storageKey(), JSON.stringify(state));
       } catch {
         /* storage full or blocked — keep in memory */
       }
@@ -71,10 +90,17 @@ export function createPersistentStore<T>(key: string, seed: () => T): Persistent
     },
     reset() {
       try {
-        window.localStorage.removeItem(storageKey);
+        window.localStorage.removeItem(storageKey());
       } catch {
         /* ignore */
       }
+      state = undefined;
+      emit();
+    },
+    setScope(userId) {
+      if (scope === userId) return;
+      scope = userId;
+      // Never carry the previous account's in-memory state into the new scope.
       state = undefined;
       emit();
     },
@@ -91,6 +117,10 @@ const serverSnapshot = () => undefined;
 
 export function useStore<T>(store: PersistentStore<T>): T | undefined {
   return useSyncExternalStore(store.subscribe, store.get, serverSnapshot);
+}
+
+export function setAllStoresScope(userId: string | null) {
+  registry.forEach((store) => store.setScope(userId));
 }
 
 export function resetAllStores() {

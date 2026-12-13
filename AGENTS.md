@@ -31,7 +31,7 @@ use the editor.
 
 ## Project rules
 
-- Student data is read and written only through the stores in `src/lib/data/stores.ts`; `src/lib/data/cloud-sync.ts` mirrors each store to one `student_data` row per (user, key) while signed in, and the account copy wins on load; why: pages stay storage-agnostic and guests still work offline in the browser.
+- Student data is read and written only through the stores in `src/lib/data/stores.ts`; `src/lib/data/cloud-sync.ts` mirrors each store to one `student_data` row per (user, key) while signed in, the account copy wins on load, and browser caches and pending saves are scoped by user ID; why: pages stay storage-agnostic, guests still work offline, and one account's data never leaks into another.
 - AI model order (direct Gemini models, gateway backup model, per-attempt timeout) is defined once in `src/lib/tutor-prompt.ts` and shared by Companion and Quiz Studio; why: one place to change models.
 - Each exam's marking scheme lives on its entry in `src/lib/study-context.ts` (`markingFor` / `quizMarkingFor`); saved attempts store right/wrong/skipped and marks; why: scoring and progress analytics read one source.
 - My Progress analytics are pure functions in `src/lib/analytics.ts` over the student's own (non-demo) attempts from the stores; why: testable, and demo rows never skew real numbers.
