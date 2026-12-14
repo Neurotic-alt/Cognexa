@@ -147,11 +147,9 @@ function RootComponent() {
   useEffect(() => {
     const supabase = backend();
     if (!supabase) return; // No connection settings: stay in guest mode.
-    void supabase.auth.getSession().then(({ data }) => {
-      const user = data.session?.user;
-      if (user) void startSync(user.id, user.email ?? null, accountName(user.user_metadata));
-    });
+    let authRevision = 0;
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      authRevision += 1;
       if (event === "SIGNED_IN" && session?.user) {
         void startSync(
           session.user.id,
@@ -162,7 +160,17 @@ function RootComponent() {
         stopSync({ clearLocal: true });
       }
     });
-    return () => data.subscription.unsubscribe();
+    const initialRevision = authRevision;
+    void supabase.auth.getSession().then(({ data: sessionData }) => {
+      // Never let an older lookup switch back to a stale account after an auth event.
+      if (authRevision !== initialRevision) return;
+      const user = sessionData.session?.user;
+      if (user) void startSync(user.id, user.email ?? null, accountName(user.user_metadata));
+    });
+    return () => {
+      authRevision += 1;
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   return (

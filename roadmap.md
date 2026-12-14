@@ -46,3 +46,7 @@
 - [ ] Scope browser caches and pending saves by user ID; clear account memory on switch/sign-out
 - [ ] Retry failed account loads and saves with limited exponential backoff
 - [ ] Verify ownership policies and test switching, recovery, missions and question history
+
+## Preview authentication repair
+- [ ] Reproduce and fix the stale session read that can override a newer sign-in
+- [ ] Verify password login, registration, redirect, refresh persistence, Google handoff and guest mode

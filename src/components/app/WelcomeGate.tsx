@@ -19,14 +19,22 @@ export function WelcomeGate({ children }: { children: ReactNode }) {
     const guest = window.localStorage.getItem(GUEST_KEY) === "1";
     const supabase = backend();
     if (!supabase) { setState(guest ? "in" : "welcome"); return; }
-    void supabase.auth.getSession().then(({ data }) => {
-      setState(data.session || guest ? "in" : "welcome");
-    });
+    let authRevision = 0;
     const { data } = supabase.auth.onAuthStateChange((_e, session) => {
+      authRevision += 1;
       if (session) setState("in");
       else if (window.localStorage.getItem(GUEST_KEY) !== "1") setState("welcome");
     });
-    return () => data.subscription.unsubscribe();
+    const initialRevision = authRevision;
+    void supabase.auth.getSession().then(({ data: sessionData }) => {
+      // Preview session bridging can resolve this read after a newer auth event.
+      if (authRevision !== initialRevision) return;
+      setState(sessionData.session || guest ? "in" : "welcome");
+    });
+    return () => {
+      authRevision += 1;
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   if (OPEN_PATHS.includes(pathname)) return <>{children}</>;
