@@ -1,68 +1,51 @@
-# ReviseWise 🧠✨
+# Cognexa
 
-An AI-powered learning platform designed to help students study smarter. ReviseWise acts as a personal AI tutor where students can discuss difficult concepts, solve doubts, take surprise practice tests, generate custom quizzes, and revise topics through interactive learning.
+[Open Cognexa](https://cognexaai.lovable.app) · [Report an issue](../../issues)
 
-[![Live Demo](https://img.shields.io/badge/Demo-Live_App-brightgreen.svg)](https://your-lovable-project-link.lovable.app)
-[![Built with Lovable](https://img.shields.io/badge/Built_with-Lovable.dev-ff69b4.svg)](https://lovable.dev)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+Cognexa helps students move from a question to a practice session. Ask the AI Companion to explain a concept, turn the conversation into a quiz, and use your results to decide what to revise next.
 
-## 🎥 Preview
-![ReviseWise App Preview](link-to-your-screenshot-or-demo.gif)
-*(Tip: Upload a screenshot or GIF of your dashboard to your repo and replace the link above)*
+## Try a study session
 
-## ✨ Key Features
-* **Personal AI Tutor:** Engage in interactive conversations to break down complex subjects into easy-to-understand explanations.
-* **Instant Doubt Solving:** Get step-by-step guidance on tricky problems to build real understanding rather than just getting final answers.
-* **Custom Quiz Generator:** Instantly generate tailored quizzes on any topic to test your comprehension.
-* **Surprise Practice Tests:** Challenge your memory with unexpected pop quizzes designed to reinforce active recall.
-* **Interactive Topic Revision:** Review key concepts efficiently with structured, engaging study sessions.
+Sign in for live AI and progress sync. You can also explore in guest mode, where progress stays in the current browser.
 
-## 🛠️ Tech Stack
-* **Platform & Builder:** [Lovable.dev](https://lovable.dev)
-* **Frontend:** React, TypeScript, Vite, Tailwind CSS, shadcn/ui
-* **Backend & Database:** Supabase 
-* **AI Integration:** Gemini / OpenAI API 
+1. **Ask the Companion** — “Why is vertical velocity zero at the highest point of a projectile while acceleration is still downward?”
+2. **Choose Practice this topic** to open Quiz Studio with the topic filled in. Check the topic and choose a question count.
+3. **Take the quiz** and review correct, incorrect and skipped answers. Marks follow the selected exam’s scoring rules.
+4. **Open My Progress** to spot weak areas in built-in subjects. Custom-topic attempts are tracked separately, and sample results stay out of your analytics.
 
-## 🚀 Getting Started
+## How it works
 
-### Prerequisites
-* [Node.js](https://nodejs.org/) (v18 or higher)
-* npm or bun
+| Area | Implementation |
+| --- | --- |
+| Interface | React 19, TypeScript, TanStack Start, Vite and Tailwind CSS |
+| Tutoring | Server-side Gemini requests with Lovable AI Gateway as a backup. Sample replies are labelled. |
+| Quiz generation | Questions are generated in batches of up to five and checked for duplicates. |
+| Student data | Browser storage for guests and Supabase sync for signed-in students. Study files use private storage. |
 
-### Local Installation
-1. **Clone the repository:**
-   ```bash
-   git clone https://revisewise-bright-ideas.lovable.app/#
-   cd revisewise
-   ```
+## Local development
 
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+Use Node.js 22.12+ and npm. Clone the repository using **Code → HTTPS** on GitHub, then run these commands from the project directory.
 
-3. **Configure environment variables:**
-   Create a `.env` file in the root directory and add your API and backend keys:
-   ```env
-   VITE_SUPABASE_URL=your_supabase_url
-   VITE_SUPABASE_PUBLISHABLE_KEY=your_supabase_anon_key
-   ```
+```sh
+npm install
+npm run dev
+```
 
-4. **Start the development server:**
-   ```bash
-   npm run dev
-   ```
+Open the local URL printed by Vite. For account features, configure a development Supabase project with the required schema and storage. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in your local environment. Keep `GEMINI_API_KEY` and `LOVABLE_API_KEY` in server-side secrets only.
 
-## 🔄 Lovable Sync Workflow
-This project is synced with [Lovable](https://lovable.dev). Any changes made via prompts in the Lovable editor are automatically pushed to this repository, and local changes pushed to `main` will reflect in the Lovable project.
+### Checks
 
-## 🗺️ Future Enhancements
-- [ ] Upload PDFs and class notes for automatic quiz generation
-- [ ] Progress tracking dashboard and streak rewards
-- [ ] Flashcard mode for rapid pre-exam revision
+```sh
+npm test
+npm run lint
+npm run build
+```
 
-## 🤝 Contributing
-Contributions, issues, and feature requests are welcome! Feel free to check the [issues page](https://github.com/your-username/revisewise/issues) or submit a pull request.
+## Code guide
 
-## 📄 License
-This project is licensed under the MIT License. See the `LICENSE` file for details.
+- [Study context](src/lib/study-context.ts) defines subjects, topics and exam marking rules.
+- [Practice topic detection](src/lib/practice-topic.ts) connects Companion conversations to Quiz Studio.
+- [Analytics](src/lib/analytics.ts) calculates progress from real attempts.
+- [Data stores](src/lib/data/stores.ts) and [cloud sync](src/lib/data/cloud-sync.ts) manage student records.
+
+This project syncs with Lovable. Read [the project guidelines](AGENTS.md) before contributing and preserve published Git history.
