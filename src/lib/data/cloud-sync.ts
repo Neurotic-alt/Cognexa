@@ -134,7 +134,8 @@ async function save(job: SaveJob) {
     const result = await db
       .from("student_data")
       .upsert(
-        { user_id: job.uid, key: job.key, data: job.data },
+        { user_id: job.uid, key: job.key, data: job.data,
+          ...(job.key === "companion-chat" ? { updated_at: new Date().toISOString() } : {}) },
         { onConflict: "user_id,key" },
       );
     error = result.error;
@@ -169,6 +170,83 @@ function queueSave(key: string, data: Json = valueFor(key)) {
   revisions.set(id, revision);
   setStatus({ state: "saving" });
   schedule({ uid, key, data, attempt: 0, revision, generation }, SAVE_DELAY_MS);
+}
+
+/** Only listen while a signed-in Companion is mounted. Notifications are
+ * invalidations only. Read the actual history through the authenticated client.
+ * A small version check also covers projects without Realtime replication. */
+export function watchCompanion() {
+  const db = backend();
+  const uid = userId;
+  const session = generation;
+  if (!db || !uid || loadBlocked || !settingsStore.get().saveChatHistory) return;
+  const key = "companion-chat";
+  const id = jobId(uid, key);
+  let closed = false;
+  let reading = false;
+  let version: string | undefined;
+  let polls = 0;
+  let refreshAgain = false;
+  const ready = () => !closed && generation === session && userId === uid &&
+    !document.hidden && navigator.onLine !== false && settingsStore.get().saveChatHistory &&
+    !scheduledJobs.has(id) && !inFlight.has(id) && !failed.has(id);
+
+  async function refresh(force = false) {
+    if (!ready()) return;
+    if (reading) { refreshAgain = true; return; }
+    reading = true;
+    const revision = revisions.get(id);
+    const valid = () => ready() && revision === revisions.get(id);
+    try {
+      if (!force && version && ++polls < 12) {
+        const stamp = await db!.from("student_data").select("updated_at")
+          .eq("user_id", uid!).eq("key", key).maybeSingle();
+        if (!valid() || stamp.error || !stamp.data || stamp.data.updated_at === version) return;
+      }
+      const result = await db!.from("student_data").select("data, updated_at")
+        .eq("user_id", uid!).eq("key", key).maybeSingle();
+      if (!valid() || result.error || !result.data) return;
+      const messages = result.data.data;
+      if (!Array.isArray(messages) || !messages.every(m => m && typeof m === "object" &&
+        !Array.isArray(m) && typeof m["id"] === "string" && typeof m["text"] === "string" &&
+        (m["role"] === "student" || m["role"] === "companion"))) return;
+      polls = 0;
+      version = result.data.updated_at;
+      if (JSON.stringify(messages) === JSON.stringify(chatStore.get())) return;
+      applyingRemote = true;
+      try { SYNCED[key]!.set(() => messages); }
+      finally { applyingRemote = false; }
+    } catch {
+      // A transient read failure must never clear cached messages.
+    } finally {
+      reading = false;
+      if (refreshAgain) { refreshAgain = false; void refresh(true); }
+    }
+  }
+
+  const resume = () => { void refresh(true); };
+  const interval = window.setInterval(() => void refresh(), 5000);
+  window.addEventListener("online", resume);
+  window.addEventListener("focus", resume);
+  document.addEventListener("visibilitychange", resume);
+  const channel = db.channel("companion-updates")
+    .on("postgres_changes", { event: "*", schema: "public", table: "student_data",
+      filter: "user_id=eq." + uid }, event => {
+      if ("key" in event.new && event.new.key === key) resume();
+    }).subscribe();
+  resume();
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    window.clearInterval(interval);
+    window.removeEventListener("online", resume);
+    window.removeEventListener("focus", resume);
+    document.removeEventListener("visibilitychange", resume);
+    void db.removeChannel(channel);
+    unsubscribers = unsubscribers.filter(fn => fn !== close);
+  };
+  unsubscribers.push(close);
+  return close;
 }
 
 function subscribeToStores() {

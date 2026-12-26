@@ -13,9 +13,19 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/data/backend", () => ({
   backend: () => ({
+    channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
+    removeChannel: () => Promise.resolve(),
     from: (_table: string) => ({
       select: (_columns: string) => ({
         eq: (_column: string, uid: string) => {
+          if (_columns.includes("updated_at")) {
+            return { eq: (_field: string, key: string) => ({
+              maybeSingle: async () => {
+                const value = mocks.rows.get(uid)?.get(key);
+                return { data: { data: value, updated_at: JSON.stringify(value) }, error: null };
+              }
+            }) };
+          }
           mocks.loads.push(uid);
           const error = mocks.loadErrors.shift() ?? null;
           const data = [...(mocks.rows.get(uid)?.entries() ?? [])].map(([key, value]) => ({
@@ -35,7 +45,7 @@ vi.mock("@/lib/data/backend", () => ({
   }),
 }));
 
-import { accountLoadBlocked, retryFailedSaves, signOutStudent, startSync, stopSync } from "@/lib/data/cloud-sync";
+import { watchCompanion, accountLoadBlocked, retryFailedSaves, signOutStudent, startSync, stopSync } from "@/lib/data/cloud-sync";
 import { chatStore, missionDaysStore, questionHistoryStore } from "@/lib/data/stores";
 
 const baseRows: Record<string, Json> = {
@@ -248,4 +258,40 @@ it("retains progress in memory and clears the warning after storage recovers", (
   }
   missionDaysStore.set(days => [...days]);
   expect(hasStorageWarning()).toBe(false);
+});
+
+it("updates open chat without writing received messages back", async () => {
+  seedAccount("reader", { settings: {saveChatHistory:true} });
+  await startSync("reader", null);
+  const close = watchCompanion();
+  await vi.advanceTimersByTimeAsync(10);
+  const incoming = [{id:"m1", text:"hello", role:"student"}];
+  mocks.rows.get("reader")!.set("companion-chat", incoming);
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(chatStore.get()).toEqual(incoming);
+  expect(mocks.upserts).toHaveLength(0);
+  close?.();
+  mocks.rows.get("reader")!.set("companion-chat", []);
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(chatStore.get()).toEqual(incoming);
+});
+
+it("drops a stale read after a local edit or account switch", async () => {
+  const incoming = [{id:"m1", text:"from A", role:"student"}];
+  seedAccount("A", {settings:{saveChatHistory:true}, "companion-chat": incoming});
+  seedAccount("B");
+  await startSync("A", null);
+  watchCompanion();
+  chatStore.set(() => []);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(chatStore.get()).toEqual([]);
+  await startSync("B", null);
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(chatStore.get()).toEqual([]);
+});
+
+it("ignores remote messages with history off", async () => {
+  seedAccount("private", {settings:{saveChatHistory:false}});
+  await startSync("private", null);
+  expect(watchCompanion()).toBeUndefined();
 });
