@@ -1,3 +1,4 @@
+import { questionState } from "@/lib/study-session";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { batchPlan, batchDifficulty, uniqueQuestions, adaptiveDifficulty, type QuizDifficulty } from "@/lib/quiz-upgrade";
@@ -127,6 +128,8 @@ function QuizStudio() {
   const [answers, setAnswers] = useState<Record<string, number | undefined>>({});
 
   /** Questions whose answer the student has checked: locked, with the solution shown. */
+  const [flagged, setFlagged] = useState<Record<string, boolean>>({});
+  const [focus, setFocus] = useState<"all" | "review" | "flags">("all");
   const [checked, setChecked] = useState<Record<string, boolean>>({});
 
   // JEE and NEET use +4 / −1 (negative marking on by default, can be switched off);
@@ -175,7 +178,7 @@ function QuizStudio() {
       setIsSurprise(kind === "surprise");
       setQuizMarking(quizMarkingFor(choice.exam, negativeMarking));
       setQuestions(accumulated);
-      setAnswers({}); setChecked({}); setPhase("taking");
+      setFlagged({}); setFocus("all"); setAnswers({}); setChecked({}); setPhase("taking");
       window.scrollTo({ top: 0 });
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't generate a quiz. Please try again."); }
     finally { generationRef.current = false; setLoading(null); }
@@ -245,7 +248,14 @@ function QuizStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const states = questions.map(q => questionState(answers[q.id], !!checked[q.id], q.answerIndex, phase === "results"));
+  const open = states.filter(state => state === "Open").length;
+  const review = (i: number) => states[i] === "Skipped" || states[i] === "Incorrect";
+  const visible = (i: number) => focus === "all" || (focus === "review" ? review(i) : !!flagged[questions[i]!.id]);
+
   const submit = () => {
+    if (open && !window.confirm("Submit with " + open + " unanswered? These will score zero.")) return;
+    setFocus("all");
     const exam = getExam(choice.exam).label;
     // Typed subjects are saved separately so built-in subject stats and revision stay accurate.
     const builtIn = questions.filter((q) => !q.subjectLabel);
@@ -420,13 +430,47 @@ function QuizStudio() {
       </section>}
       {phase !== "setup" && (
         <div className="max-w-3xl space-y-4">
-          {questions.map((q, qi) => (
-            <Card key={q.id}>
+          <section className="surface-card p-4" aria-label="Question navigator">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <strong>{phase === "results" ? "Review solutions" : answeredCount + " of " + questions.length + " answered"}</strong>
+              {phase === "results" ? (
+                <div className="flex flex-wrap gap-1">
+                  {(["all", "review", "flags"] as const).map(mode => (
+                    <Button key={mode} size="sm" aria-pressed={focus === mode}
+                      variant={focus === mode ? "soft" : "ghost"} onClick={() => setFocus(mode)}>
+                      {mode === "all" ? "All" : mode === "review" ? "Wrong & skipped" : "Flagged"}
+                    </Button>
+                  ))}
+                </div>
+              ) : <span>{open} open · {questions.length - open - answeredCount} skipped</span>}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {questions.map((q, i) => visible(i) && (
+                <button key={q.id} type="button"
+                  aria-label={"Question " + (i + 1) + ", " + states[i] + (flagged[q.id] ? ", flagged" : "")}
+                  onClick={() => document.getElementById("question-" + i)?.focus()}
+                  className={cn("min-h-10 min-w-10 rounded-lg border px-2 text-xs font-medium",
+                    states[i] === "Answered" && "bg-primary text-primary-foreground",
+                    states[i] === "Correct" && "bg-success/15",
+                    states[i] === "Incorrect" && "bg-destructive/15",
+                    flagged[q.id] && "ring-2 ring-primary")}>
+                  {i + 1}{states[i] === "Correct" ? " ✓" : states[i] === "Incorrect" ? " ×" : states[i] === "Skipped" ? " –" : ""}
+                </button>
+              ))}
+            </div>
+            {!questions.some((_,i) => visible(i)) && <p className="text-sm">{focus === "review" ? "All answers correct." : "No flagged questions."}</p>}
+          </section>
+          {questions.map((q, qi) => visible(qi) && (
+            <Card key={q.id} id={"question-" + qi} tabIndex={-1} className="scroll-mt-20">
               <CardContent className="p-5 sm:p-6">
-                <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Question {qi + 1} of {questions.length}
+                    Question {qi + 1} of {questions.length} · {states[qi]}
                   </span>
+                  <button className="ml-auto rounded-lg border px-3 py-2 text-xs aria-pressed:bg-primary/15"
+                    aria-pressed={!!flagged[q.id]} onClick={() => setFlagged(prev => ({ ...prev, [q.id]: !prev[q.id] }))}>
+                    {flagged[q.id] ? "Flagged" : "Flag"}
+                  </button>
                   <Badge variant="soft" className="capitalize">
                     {q.difficulty}
                   </Badge>
@@ -447,15 +491,15 @@ function QuizStudio() {
                 >
                   {q.options.map((opt, oi) => {
                     const picked = answers[q.id] === oi;
-                    const showResult = phase === "results" || checked[q.id] === true;
+                    const showResult = phase === "results" || (checked[q.id] === true && answers[q.id] !== undefined);
                     const isAnswer = oi === q.answerIndex;
                     return (
                       <button
-                        key={opt}
+                        key={oi}
                         type="button"
                         role="radio"
                         aria-checked={picked}
-                        disabled={showResult}
+                        disabled={showResult || checked[q.id] === true}
                         onClick={() => setAnswers((a) => ({ ...a, [q.id]: oi }))}
                         className={cn(
                           "flex items-center gap-3 rounded-xl border bg-background/45 px-4 py-3 text-left text-sm text-foreground transition-colors disabled:opacity-100",
@@ -530,18 +574,21 @@ function QuizStudio() {
                     </Button>
                   </div>
                 )}
-                {(phase === "results" || checked[q.id]) && (
+                {phase === "taking" && checked[q.id] && answers[q.id] === undefined && (
+                  <Button variant="outline" size="sm" className="mt-3" onClick={() => setChecked(c => ({...c, [q.id]: false}))}>Undo skip</Button>
+                )}
+                {(phase === "results" || (checked[q.id] && answers[q.id] !== undefined)) && (
                   <Solution q={q} answer={answers[q.id]} marking={quizMarking} />
                 )}
               </CardContent>
             </Card>
           ))}
+          <Button variant="outline" onClick={() => document.querySelector<HTMLElement>('[aria-label="Question navigator"] button')?.focus()}>Back to questions</Button>
 
           {phase === "taking" && (
-            <div className="sticky bottom-4 flex items-center justify-between gap-3 rounded-2xl border bg-card/95 p-3 pl-5 shadow-card backdrop-blur">
+            <div className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card/95 p-3 pl-5 shadow-card backdrop-blur">
               <span className="text-sm text-muted-foreground">
-                {answeredCount}/{questions.length} answered · {questions.length - answeredCount} skipped
-                (0 marks)
+                {answeredCount}/{questions.length} answered · {open} open
                 <span className="block text-xs">
                   Marking: {signed(quizMarking.correct)} right, {signed(quizMarking.wrong)} wrong
                 </span>

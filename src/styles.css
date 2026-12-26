@@ -3,8 +3,8 @@
  * Keep every @import in this top block. Web fonts load via <link> in src/routes/__root.tsx.
  */
 @import "tailwindcss" source(none);
-@source "../src";
 @import "tw-animate-css";
+@source "../src";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -259,5 +259,19 @@
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@layer base {
+  :where(button, a, summary, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+  }
+  :where(main) :where(p, li, h1, h2, h3, span) {
+    overflow-wrap: anywhere;
+  }
+  html { scroll-padding-top: 4rem; }
+  @media (max-width: 640px) {
+    input:not([type="checkbox"], [type="radio"]), textarea { font-size: 16px; }
   }
 }

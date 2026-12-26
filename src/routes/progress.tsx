@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
 import {
@@ -94,7 +95,8 @@ function ProgressPage() {
   const overview = quizOverview(rows);
   const topics = topicPerformance(rows);
   const subjects = subjectAccuracy(rows);
-  const days = today ? accuracyByDay(rows, today) : [];
+  const [range, setRange] = useState(14);
+  const days = today ? accuracyByDay(rows, today, range) : [];
   const hasOwn = rows.length > 0;
   const signedIn = sync.state !== "guest";
 
@@ -166,7 +168,11 @@ function ProgressPage() {
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Accuracy over the last 14 days</CardTitle>
+            <CardTitle>Daily accuracy</CardTitle>
+            <div className="flex gap-1" role="group" aria-label="Chart period">
+              {[7, 14, 30].map(n => <button key={n} aria-pressed={range === n} onClick={() => setRange(n)}
+                className="rounded-lg px-3 py-2 text-xs aria-pressed:bg-primary aria-pressed:text-primary-foreground">{n} days</button>)}
+            </div>
           </CardHeader>
           <CardContent>
             {!ready || !today ? (
@@ -174,6 +180,7 @@ function ProgressPage() {
             ) : !hasOwn ? (
               <EmptyState title="Nothing to chart yet" description="Each day you take a quiz adds a bar." />
             ) : (
+              <div className="min-w-0">
               <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
                 <BarChart data={days} margin={{ left: 0, right: 0, top: 8 }}>
                   <CartesianGrid vertical={false} strokeDasharray="3 3" />
@@ -189,6 +196,17 @@ function ProgressPage() {
                   <Bar dataKey="accuracy" fill="var(--color-accuracy)" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ChartContainer>
+              <details className="mt-3 text-sm">
+                <summary className="cursor-pointer text-muted-foreground">Daily breakdown · {days.filter(d => d.questions > 0).length} active days</summary>
+                <table className="mt-2 w-full text-left text-xs tabular-nums">
+                  <thead><tr><th>Date</th><th>Questions</th><th>Accuracy</th></tr></thead>
+                  <tbody>{[...days].reverse().map(day => <tr key={day.date} className="border-t">
+                    <td className="py-2">{day.label}</td><td>{day.questions}</td>
+                    <td>{day.accuracy === null ? "–" : day.accuracy + "%"}</td>
+                  </tr>)}</tbody>
+                </table>
+              </details>
+              </div>
             )}
           </CardContent>
         </Card>
