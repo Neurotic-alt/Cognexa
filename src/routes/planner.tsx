@@ -67,7 +67,7 @@ function PlannerPage() {
   }
 
   const days = getWeekDays(addWeeks(today, weekOffset));
-  const overdue = tasks.filter(t => !t.done && t.date < toISODate(today));
+  const overdue = tasks.filter(t => !t.id.startsWith("demo_") && !t.done && t.date < toISODate(today));
   const moveTask = (id: string, date: string) => {
     if (!date) return;
     tasksStore.set(list => list.map(task => task.id === id ? { ...task, date } : task));
@@ -209,7 +209,7 @@ function PlannerPage() {
                               t.done && "text-muted-foreground line-through",
                             )}
                           >
-                            {t.title}
+                            {t.id.startsWith("demo_") && "Sample · "}{t.title}
                           </span>
                           <button
                             type="button"
@@ -319,7 +319,7 @@ function ExamPanel({ today }: { today: Date }) {
                     </span>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{e.title}</p>
+                    <p className="truncate text-sm font-medium">{e.id.startsWith("demo_") && "Sample · "}{e.title}</p>
                     <p className="text-xs text-muted-foreground">
                       {format(parseISO(e.date), "EEE d MMM yyyy")}
                     </p>

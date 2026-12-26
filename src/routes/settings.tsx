@@ -300,6 +300,16 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
             checked={form.saveChatHistory}
             onChange={(v) => set("saveChatHistory", v)}
           />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
+            <p className="text-sm">Keep personal work and remove sample tasks, exams and scores.</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              if (!window.confirm("Remove sample tasks, exams and quiz results from this profile?")) return;
+              tasksStore.set(items => items.filter(t => !t.id.startsWith("demo_")));
+              examsStore.set(items => items.filter(e => !e.id.startsWith("demo_")));
+              quizAttemptsStore.set(items => items.filter(a => !a.isDemo));
+              toast.success("Sample records removed");
+            }}>Remove samples</Button>
+          </div>
           {sync.state === "guest" && <div className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-medium">Reset guest data</p>

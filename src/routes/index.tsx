@@ -79,13 +79,16 @@ function Dashboard() {
 
   const todayKey = today ? toISODate(today) : "";
   const todaysTasks = tasks ? tasksOn(tasks, todayKey) : [];
-  const nextExam = today && exams ? upcomingExams(exams, today)[0] : undefined;
+  const nextExam = today && exams ? upcomingExams(exams.filter(e => !e.id.startsWith("demo_")), today)[0] : undefined;
   const custom = useStore(customQuizAttemptsStore);
   const rows = attempts && custom ? ownQuizRows(attempts, custom) : [];
   const accuracy = quizOverview(rows).accuracy;
   const subjects = subjectAccuracy(rows);
   const streak = today ? quizStreak(rows.filter(r => r.correct + r.wrong > 0).map(r => r.takenAt), today) : 0;
-  const remaining = todaysTasks.filter(t => !t.done);
+  const personal = todaysTasks.filter(t => !t.id.startsWith("demo_"));
+  const remaining = personal.filter(t => !t.done);
+  const minutes = personal.reduce((total, task) => total + (task.done ? task.durationMin : 0), 0);
+  const goal = Math.max(1, settings?.dailyGoalMin ?? 60);
 
   return (
     <>
@@ -105,7 +108,7 @@ function Dashboard() {
         }
       />
 
-      {settings?.reminders && todaysTasks.some((t) => !t.done) && (
+      {settings?.reminders && remaining.length > 0 && (
         <div className="mb-4 flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
           <Bell className="size-4 shrink-0 text-primary-glow" />
           <span>
@@ -114,6 +117,23 @@ function Dashboard() {
           </span>
           <Link className="ml-auto font-medium underline" to="/planner">Plan</Link>
         </div>
+      )}
+
+      {tasks && settings && today && (
+        <section className="surface-card mb-5 flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-semibold">Daily goal</h2>
+              <span className="text-sm tabular-nums">{minutes} / {goal} min</span>
+            </div>
+            <Progress className="my-2" value={Math.min(100, minutes / goal * 100)} aria-label="Completed task minutes" />
+            <p className="text-xs text-muted-foreground">
+              {minutes >= goal ? "Goal reached." : (goal - minutes) + " min to go."} Based on completed personal tasks.
+              {remaining[0] && " Up next: " + remaining[0].title}
+            </p>
+          </div>
+          <Button asChild variant="soft"><Link to="/planner">{remaining.length ? "View plan" : "Plan a session"}</Link></Button>
+        </section>
       )}
 
       <div className="mb-6 grid items-start gap-4 lg:grid-cols-3">
@@ -134,8 +154,8 @@ function Dashboard() {
         />
         <StatCard
           label="Today's tasks"
-          value={tasks ? `${todaysTasks.filter((t) => t.done).length}/${todaysTasks.length}` : "–"}
-          hint="completed"
+          value={tasks ? `${personal.filter((t) => t.done).length}/${personal.length}` : "–"}
+          hint="personal tasks completed"
           icon={<Target />}
         />
         <StatCard
@@ -191,7 +211,7 @@ function Dashboard() {
                             task.done && "text-muted-foreground line-through",
                           )}
                         >
-                          {task.title}
+                          {task.id.startsWith("demo_") && "Sample · "}{task.title}
                         </span>
                         <span className="hidden text-xs text-muted-foreground sm:inline">
                           {task.durationMin} min
@@ -275,7 +295,7 @@ function Dashboard() {
                       key={t.id}
                       className={cn("border-l-2 pl-3", subjectStyle(t.subjectId).border)}
                     >
-                      <p className="text-sm font-medium">{t.title}</p>
+                      <p className="text-sm font-medium">{t.id.startsWith("demo_") && "Sample · "}{t.title}</p>
                       <p className="text-xs text-muted-foreground">
                         {format(parseISO(t.date), "EEE d MMM")} · {t.durationMin} min
                       </p>

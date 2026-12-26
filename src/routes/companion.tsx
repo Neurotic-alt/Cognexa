@@ -162,7 +162,7 @@ function CompanionPage() {
     const studentText = (trimmed || (selectedMaterials.length ? "Explain this uploaded page." : "Give me a practice question")).slice(0, MAX_QUESTION_CHARS);
     const id = ++requestId.current;
     const scope = accountGeneration();
-    const current = () => id === requestId.current && scope === accountGeneration();
+    const current = () => mounted.current && id === requestId.current && scope === accountGeneration();
     const previous = keepHistory ? chatStore.get() : messages;
     const turn = previous.filter((m) => m.role === "companion").length;
     setMessages((prev) => [
@@ -233,7 +233,11 @@ function CompanionPage() {
     setPending(false);
   };
 
-  useEffect(() => () => { requestId.current++; }, []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   // Arriving from a quick action elsewhere (e.g. "Explain this" on a quiz question) asks it once.
   useEffect(() => {
@@ -424,13 +428,21 @@ function CompanionPage() {
                 );
               })}
             </div>
+            <div className="flex justify-between gap-2 text-xs text-muted-foreground">
+              <span>{keepHistory ? "Shift + Enter for a new line" : "Chat history off · Session only"}</span>
+              <span>{input.length}/{MAX_QUESTION_CHARS}</span>
+            </div>
             <div className="flex items-end gap-2">
               <Textarea
                 value={input}
                 maxLength={MAX_QUESTION_CHARS}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  e.target.style.height = "auto";
+                  e.target.style.height = Math.min(160, e.target.scrollHeight) + "px";
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     void send(input);
                   }
@@ -449,7 +461,7 @@ function CompanionPage() {
                 variant="hero"
                 size="icon"
                 className="size-11 shrink-0"
-                disabled={pending || uploadBusy}
+                disabled={pending || uploadBusy || (!input.trim() && mode !== "practice" && !selectedMaterials.length)}
                 aria-label="Send"
               >
                 <Send />

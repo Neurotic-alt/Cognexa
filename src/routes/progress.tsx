@@ -40,7 +40,7 @@ import {
 } from "@/components/app/learning";
 import { useSyncStatus } from "@/lib/data/cloud-sync";
 import { customQuizAttemptsStore, quizAttemptsStore } from "@/lib/data/stores";
-import { getTopicName, subjectStyle } from "@/lib/data/subjects";
+import { SUBJECTS, getTopicName, subjectStyle } from "@/lib/data/subjects";
 import {
   accuracyByDay,
   ownQuizRows,
@@ -398,6 +398,10 @@ function SubjectLabel({ subjectId, name }: { subjectId: TopicPerformance["subjec
 }
 
 function TopicRow({ t }: { t: TopicPerformance }) {
+  const topic = SUBJECTS.find(s => s.id === t.subjectId)?.topics.find(v => v.name === t.topicName);
+  const target = t.subjectId
+    ? { subject: t.subjectId, ...(topic ? { topic: topic.id } : { customTopic: t.topicName }) }
+    : { customSubject: t.subjectName, customTopic: t.topicName };
   const status = STATUS[t.status];
   return (
     <TableRow className="hover:bg-surface">
@@ -441,6 +445,8 @@ function TopicRow({ t }: { t: TopicPerformance }) {
       </TableCell>
       <TableCell className="text-right">
         <Badge variant={status.variant}>{status.label}</Badge>
+        <Link className="mt-1 block py-1 text-xs font-medium text-primary underline"
+          to="/quiz" search={{...target, count: 10}} aria-label={"Practise " + t.topicName}>Practise</Link>
       </TableCell>
     </TableRow>
   );

@@ -1,3 +1,10 @@
+import { ReviewDeck } from "@/components/app/ReviewDeck";
+import { numericalPractice, reorderOptions, shuffle } from "@/lib/practice";
+import { QUESTION_BANK } from "@/lib/data/question-bank";
+import { accountGeneration } from "@/lib/data/cloud-sync";
+import { tasksStore } from "@/lib/data/stores";
+import { newId, toISODate } from "@/lib/planner";
+import { addDays } from "date-fns";
 import { questionState } from "@/lib/study-session";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -120,9 +127,11 @@ function QuizStudio() {
   const [generationProgress, setGenerationProgress] = useState(0);
   const [adaptive, setAdaptive] = useState(false);
   const [choice, setChoice] = useStudyChoice({ subject: search.subject, topic: search.topic, customSubject: search.customSubject, customTopic: search.customTopic });
+  const [localLabel, setLocalLabel] = useState("");
+  const [actualDifficulty, setActualDifficulty] = useState<QuizDifficulty>("mixed");
   const [isSurprise, setIsSurprise] = useState(false);
   const [difficulty, setDifficulty] = useState<QuizDifficulty>("medium");
-  const [count, setCount] = useState<number>(search.count ?? 5);
+  const [count, setCount] = useState<number>(search.count ?? 10);
   const [phase, setPhase] = useState<Phase>("setup");
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, number | undefined>>({});
@@ -147,8 +156,26 @@ function QuizStudio() {
 
   const [loading, setLoading] = useState<"ai" | "surprise" | null>(null);
 
+  const startPractice = (pool: QuizQuestion[], label: string, retry = false) => {
+    if (generationRef.current || !pool.length) return;
+    if (!retry) {
+      setQuizMarking(quizMarkingFor(choice.exam, negativeMarking));
+      setActualDifficulty("mixed");
+      setIsSurprise(false);
+      setLocalLabel(label);
+    }
+    setQuestions(shuffle(pool).map(q => retry && !localLabel ? q : reorderOptions(q)));
+    setAnswers({});
+    setChecked({});
+    setFlagged({});
+    setFocus("all");
+    setPhase("taking");
+    window.scrollTo({ top: 0 });
+  };
+
   const runAi = async (kind: "ai" | "surprise", topics: QuizTopicInput[], n: number) => {
     if (generationRef.current) return;
+    const scope = accountGeneration();
     generationRef.current = true;
     setLoading(kind);
     setGenerationProgress(0);
@@ -164,6 +191,7 @@ function QuizStudio() {
           const res = sourcePaths.length
             ? await generateMaterialBatch({ data: { request, paths: sourcePaths } })
             : await generateBatch({ data: request });
+          if (scope !== accountGeneration()) return;
           // Failed calls may already be billed: stop rather than automatically replaying them.
           if (!res.ok) throw new Error("Couldn't finish this batch. Your quiz hasn't started; try again when ready.");
           accepted = uniqueQuestions(res.questions, request.exclude);
@@ -175,9 +203,11 @@ function QuizStudio() {
       }
       if (accumulated.length !== n) throw new Error("The quiz is incomplete. Please try again.");
       questionHistoryStore.set(prev => [...prev, ...accumulated.map(q => q.prompt)].slice(-1000));
+      setLocalLabel("");
+      setActualDifficulty(kind === "surprise" ? "mixed" : topics[0]?.difficulty ?? difficulty);
       setIsSurprise(kind === "surprise");
       setQuizMarking(quizMarkingFor(choice.exam, negativeMarking));
-      setQuestions(accumulated);
+      setQuestions(accumulated.map((q, i) => ({ ...q, id: q.id + "-" + i })));
       setFlagged({}); setFocus("all"); setAnswers({}); setChecked({}); setPhase("taking");
       window.scrollTo({ top: 0 });
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't generate a quiz. Please try again."); }
@@ -253,6 +283,16 @@ function QuizStudio() {
   const review = (i: number) => states[i] === "Skipped" || states[i] === "Incorrect";
   const visible = (i: number) => focus === "all" || (focus === "review" ? review(i) : !!flagged[questions[i]!.id]);
 
+  useEffect(() => {
+    if (phase !== "taking") return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [phase]);
+
   const submit = () => {
     if (open && !window.confirm("Submit with " + open + " unanswered? These will score zero.")) return;
     setFocus("all");
@@ -261,14 +301,14 @@ function QuizStudio() {
     const builtIn = questions.filter((q) => !q.subjectLabel);
     if (builtIn.length) {
       recordQuiz(builtIn, answers, {
-        difficulty: isSurprise ? "mixed" : difficulty,
+        difficulty: actualDifficulty,
         source: isSurprise ? "surprise" : "studio",
         marking: quizMarking,
         exam,
       });
     }
     recordCustomQuiz(questions, answers, {
-      difficulty,
+      difficulty: actualDifficulty,
       exam,
       level: choice.level,
       marking: quizMarking,
@@ -286,7 +326,10 @@ function QuizStudio() {
         description="Pick your exam, class, subject and topic — or type your own — and test yourself."
         actions={
           phase !== "setup" && (
-            <Button variant="outline" size="sm" onClick={() => setPhase("setup")}>
+            <Button variant="outline" size="sm" onClick={() => {
+              if (phase === "taking" && !window.confirm("Leave this unfinished quiz and discard its answers?")) return;
+              setPhase("setup");
+            }}>
               <RotateCcw /> New quiz
             </Button>
           )
@@ -299,6 +342,31 @@ function QuizStudio() {
             <CardTitle>Set up your quiz</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
+            {!sourcePaths.length && <section className="space-y-3 rounded-xl border bg-gradient-soft p-4">
+              <div>
+                <h2 className="font-semibold">Quick practice</h2>
+                <p className="mt-1 text-xs text-muted-foreground">No AI or sign-in required. Uses the marking scheme below.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" disabled={!!loading} onClick={() =>
+                  startPractice(numericalPractice(Math.floor(Math.random() * 12)), "Numerical drill")}>
+                  5 PCM numericals
+                </Button>
+                <Button variant="outline" disabled={!!loading} onClick={() =>
+                  startPractice(shuffle(QUESTION_BANK).slice(0, 10), "Sample bank")}>
+                  10 mixed samples
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {SUBJECTS.map(s => (
+                  <button key={s.id} disabled={!!loading} className="rounded-full border bg-card px-3 py-2 text-xs hover:border-primary"
+                    onClick={() => startPractice(QUESTION_BANK.filter(q => q.subjectId === s.id), s.name + " sample bank")}>
+                    {s.name}
+                  </button>
+                ))}
+              </div>
+            </section>}
+            <fieldset disabled={!!loading} className="min-w-0 space-y-5">
             <StudyContextFields choice={choice} onChange={setChoice} />
             {sourcePaths.length > 0 && <p className="text-sm text-primary-glow">Quiz from your selected study materials</p>}
             <div className="flex items-center justify-between gap-3"><span className="text-sm">Adaptive difficulty</span><Switch checked={adaptive} onCheckedChange={setAdaptive} aria-label="Adaptive difficulty" /></div>
@@ -350,6 +418,7 @@ function QuizStudio() {
                 </p>
               </div>
             )}
+            </fieldset>
             <div className="flex flex-wrap gap-2">
               <Button variant="hero" size="lg" onClick={generate} disabled={loading !== null}>
                 {loading === "ai" ? <Loader2 className="animate-spin" /> : <Sparkles />} Generate AI quiz
@@ -385,7 +454,7 @@ function QuizStudio() {
                 <Badge variant={BAND_COPY[band].variant}>
                   {BAND_COPY[band].label}
                 </Badge>
-                {isSurprise ? (
+                {localLabel ? <Badge variant="soft">{localLabel}</Badge> : isSurprise ? (
                   <span className="text-sm text-muted-foreground">
                     Surprise mix · {new Set(questions.map((q) => q.topicId)).size} topics
                   </span>
@@ -394,7 +463,7 @@ function QuizStudio() {
                     <>
                       <QuestionSubject q={questions[0]} />
                       <span className="text-sm text-muted-foreground">
-                        {getTopicName(questions[0].subjectId, questions[0].topicId)} · {difficulty} ·{" "}
+                        {getTopicName(questions[0].subjectId, questions[0].topicId)} · {actualDifficulty} ·{" "}
                         {getExam(choice.exam).label} {choice.level}
                       </span>
                     </>
@@ -409,13 +478,17 @@ function QuizStudio() {
                 skipped.
               </p>
             </div>
-            <Button variant="hero" onClick={isSurprise ? surprise : generate} disabled={loading !== null}>
-              {isSurprise ? <Dices /> : <RotateCcw />} {isSurprise ? "Another surprise" : "Retake"}
-            </Button>
+            <div className="flex flex-wrap gap-2 sm:max-w-48">
+              {questions.some((_, i) => review(i)) && (
+                <Button variant="hero" onClick={() => startPractice(questions.filter((_, i) => review(i)), "", true)}>Retry missed</Button>
+              )}
+              <Button variant="outline" onClick={() => startPractice(questions, "", true)}>Retake all</Button>
+            </div>
           </CardContent>
         </Card>
       )}
 
+      {phase === "results" && <ReviewDeck cards={questions} />}
       {phase === "results" && <section className="mb-6 max-w-3xl space-y-2" aria-label="Topic performance">
         <h2 className="text-lg font-semibold">Topic performance</h2>
         {[...new Set(questions.map(q => q.topicId))].map(topic => {
@@ -425,11 +498,24 @@ function QuizStudio() {
           return <div key={topic} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm">
             <span>{first.subjectLabel ? topic : getTopicName(first.subjectId, topic)}</span>
             <span className="text-muted-foreground">{score.correct}/{qs.length} correct · {score.wrong > 0 || score.unanswered > 0 ? "Review the worked solutions" : "All correct"}</span>
+            {!first.subjectLabel && (score.wrong > 0 || score.unanswered > 0) && (
+              <button className="text-xs font-medium text-primary underline" onClick={() => {
+                const date = toISODate(addDays(new Date(), 1));
+                const title = "Review " + getTopicName(first.subjectId, topic);
+                if (tasksStore.get().some(t => t.date === date && t.title === title && t.subjectId === first.subjectId)) {
+                  toast.info("Already planned for tomorrow.");
+                  return;
+                }
+                tasksStore.set(tasks => [...tasks, { id: newId("task"), date, title, subjectId: first.subjectId, durationMin: 15, done: false }]);
+                toast.success("Added a 15-minute review to tomorrow’s plan.");
+              }}>Plan review tomorrow</button>
+            )}
           </div>;
         })}
       </section>}
       {phase !== "setup" && (
         <div className="max-w-3xl space-y-4">
+          {phase === "taking" && localLabel && <p className="text-sm text-muted-foreground">{localLabel} · Local practice · No AI used</p>}
           <section className="surface-card p-4" aria-label="Question navigator">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <strong>{phase === "results" ? "Review solutions" : answeredCount + " of " + questions.length + " answered"}</strong>
@@ -475,7 +561,7 @@ function QuizStudio() {
                     {q.difficulty}
                   </Badge>
                 </div>
-                {isSurprise && (
+                {(isSurprise || localLabel) && (
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     <QuestionSubject q={q} />
                     <span className="text-xs text-muted-foreground">
