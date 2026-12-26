@@ -1,4 +1,4 @@
-import { accountGeneration } from "@/lib/data/cloud-sync";
+import { accountGeneration, watchCompanion } from "@/lib/data/cloud-sync";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { practiceTopicFor } from "@/lib/practice-topic";
@@ -120,6 +120,7 @@ function CompanionPage() {
   const [mode, setMode] = useState<CompanionMode>(search.mode ?? "explain");
   const [input, setInput] = useState("");
   const keepHistory = useStore(settingsStore)?.saveChatHistory === true;
+  useEffect(() => keepHistory ? watchCompanion() : undefined, [keepHistory]);
   const saved = useStore(chatStore);
   const [privateMessages, setPrivateMessages] = useState<ChatMessage[]>([]);
   const messages = keepHistory ? saved ?? [] : privateMessages;
