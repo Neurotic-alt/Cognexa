@@ -138,9 +138,26 @@ const getToday = () => {
   }
   return cachedToday as Date;
 };
-const noopSubscribe = () => () => {};
+function subscribeDay(listener: () => void) {
+  let timer: ReturnType<typeof setTimeout>;
+  const refresh = () => {
+    clearTimeout(timer);
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    timer = setTimeout(refresh, next.getTime() - now.getTime() + 100);
+    listener();
+  };
+  refresh();
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("focus", refresh);
+  return () => {
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", refresh);
+    window.removeEventListener("focus", refresh);
+  };
+}
 
 /** Today's date in the student's timezone; undefined during server render. */
 export function useToday(): Date | undefined {
-  return useSyncExternalStore(noopSubscribe, getToday, serverSnapshot);
+  return useSyncExternalStore(subscribeDay, getToday, serverSnapshot);
 }

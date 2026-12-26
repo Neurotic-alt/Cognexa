@@ -1,3 +1,5 @@
+import { useSyncStatus, retryFailedSaves, signOutStudent } from "@/lib/data/cloud-sync";
+import { chatStore, tasksStore, examsStore, quizAttemptsStore, customQuizAttemptsStore } from "@/lib/data/stores";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Compass, Globe, Lock, Save, ShieldCheck, SlidersHorizontal, Trash2, User } from "lucide-react";
@@ -103,6 +105,7 @@ function SettingsPage() {
 }
 
 function SettingsForm({ initial }: { initial: StudentSettings }) {
+  const sync = useSyncStatus();
   const [form, setForm] = useState(initial);
   const set = <K extends keyof StudentSettings>(key: K, value: StudentSettings[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -115,7 +118,11 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
       toast.error("Please enter your name");
       return;
     }
+    if (initial.saveChatHistory && !form.saveChatHistory && chatStore.get().length &&
+      !window.confirm("Turn off history and clear previously saved Companion messages?")) return;
     settingsStore.set(() => ({ ...form, name }));
+    if (!form.saveChatHistory) chatStore.set(() => []);
+    setForm({ ...form, name });
     toast.success("Settings saved");
   };
 
@@ -242,21 +249,38 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
 
       <Section icon={<Lock />} title="Account">
         <div className="space-y-4">
-          <FieldRow
-            label="Email"
-            htmlFor="email"
-            hint="Accounts and sign-in will be added in a later version. Your data is stored only in this browser for now."
-          >
-            <Input id="email" type="email" placeholder="Not signed in" disabled />
-          </FieldRow>
+          <p className="text-sm" role="status">
+            {sync.state === "guest" ? "Guest · Progress stays in this browser." :
+              (sync.email || "Signed in") + " · " + (sync.state === "error" ? "Could not sync" : sync.state)}
+          </p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled>
-              Change password
-            </Button>
-            <Button type="button" variant="outline" disabled>
-              Sign out
-            </Button>
+            {sync.state === "guest" ?
+              <Button type="button" asChild><a href="/auth">Sign in</a></Button> :
+              <Button type="button" variant="outline" disabled={sync.state === "loading" || sync.state === "saving"}
+                onClick={async () => {
+                  if ((dirty || sync.state === "error") && !window.confirm("Unsaved changes may be lost. Sign out anyway?")) return;
+                  try { await signOutStudent(); } catch { toast.error("Sign-out failed. Try again."); }
+                }}>Sign out</Button>}
+            {sync.state === "error" && <Button type="button" onClick={() => {
+              if (!retryFailedSaves()) toast.info("Account load failed. Reconnect and reload before making changes.");
+            }}>Retry saves</Button>}
+            <Button type="button" variant="outline" onClick={() => {
+              const data = {
+                exportedAt: new Date().toISOString(),
+                tasks: tasksStore.get().filter(t => !t.id.startsWith("demo_")),
+                exams: examsStore.get().filter(e => !e.id.startsWith("demo_")),
+                quizzes: quizAttemptsStore.get().filter(a => !a.isDemo),
+                customQuizzes: customQuizAttemptsStore.get()
+              };
+              const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: "application/json"}));
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "cognexa-progress.json";
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(url), 10000);
+            }}>Download progress</Button>
           </div>
+          <p className="text-xs text-muted-foreground">The JSON export includes tasks, exams and quiz results. Chats and files stay private.</p>
         </div>
       </Section>
 
@@ -272,13 +296,13 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
           <SwitchRow
             id="chat-history"
             label="Keep AI Companion chat history"
-            hint="When off, chats are cleared as soon as you leave the page."
+            hint="When off, new conversations stay in this tab until you leave Companion."
             checked={form.saveChatHistory}
             onChange={(v) => set("saveChatHistory", v)}
           />
-          <div className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          {sync.state === "guest" && <div className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm font-medium">Reset all data</p>
+              <p className="text-sm font-medium">Reset guest data</p>
               <p className="text-xs text-muted-foreground">
                 Removes your tasks, exams, quiz results and settings from this browser and restores
                 the demo data.
@@ -292,7 +316,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
               </AlertDialogTrigger>
               <AlertDialogContent className="bg-card">
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Reset all Cognexa data?</AlertDialogTitle>
+                  <AlertDialogTitle>Reset guest data on this device?</AlertDialogTitle>
                   <AlertDialogDescription>
                     This can't be undone. Everything you've added in this browser will be removed.
                   </AlertDialogDescription>
@@ -311,7 +335,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-          </div>
+          </div>}
         </div>
       </Section>
 

@@ -69,7 +69,18 @@ const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const scheduledJobs = new Map<string, SaveJob>();
 const revisions = new Map<string, number>();
 const inFlight = new Map<string, symbol>();
-let pending = 0;
+const failed = new Map<string, SaveJob>();
+let loadBlocked = false;
+export function accountLoadBlocked() { return loadBlocked; }
+export function accountGeneration() { return generation; }
+export function retryFailedSaves() {
+  if (!failed.size) return false;
+  for (const job of failed.values()) {
+    if (isCurrent(job)) schedule({ ...job, attempt: 0 }, 0);
+  }
+  return true;
+}
+const busy = () => [...inFlight.keys()].some(id => id.startsWith(userId + ":")) || timers.size > 0;
 
 const jobId = (uid: string, key: string) => `${uid}:${key}`;
 
@@ -116,7 +127,7 @@ async function save(job: SaveJob) {
 
   const token = Symbol(id);
   inFlight.set(id, token);
-  pending += 1;
+  failed.delete(id);
   setStatus({ state: "saving" });
   let error: { message: string } | null = null;
   try {
@@ -130,7 +141,6 @@ async function save(job: SaveJob) {
   } catch (caught) {
     error = { message: caught instanceof Error ? caught.message : "Network request failed" };
   } finally {
-    pending -= 1;
     if (inFlight.get(id) === token) inFlight.delete(id);
   }
 
@@ -142,10 +152,11 @@ async function save(job: SaveJob) {
     if (delay !== undefined) {
       schedule({ ...job, attempt: job.attempt + 1 }, delay);
     } else {
+      failed.set(id, job);
       setStatus({ state: "error" });
     }
-  } else if (pending === 0 && timers.size === 0) {
-    setStatus({ state: "saved" });
+  } else if (!busy()) {
+    setStatus({ state: failed.size ? "error" : "saved" });
   }
 }
 
@@ -154,7 +165,9 @@ function queueSave(key: string, data: Json = valueFor(key)) {
   if (!uid) return;
   const id = jobId(uid, key);
   const revision = (revisions.get(id) ?? 0) + 1;
+  failed.delete(id);
   revisions.set(id, revision);
+  setStatus({ state: "saving" });
   schedule({ uid, key, data, attempt: 0, revision, generation }, SAVE_DELAY_MS);
 }
 
@@ -164,7 +177,10 @@ function subscribeToStores() {
       if (!applyingRemote && userId) queueSave(key);
     }),
   );
-  if (typeof window !== "undefined") window.addEventListener("pagehide", onPageHide);
+  if (typeof window !== "undefined") {
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("online", retryFailedSaves);
+  }
 }
 
 function flushAll(): Promise<void[]> {
@@ -180,12 +196,11 @@ export async function signOutStudent() {
   const signingOutUser = userId;
   await flushAll();
   const db = backend();
-  try {
-    if (db) await db.auth.signOut();
-  } finally {
-    // The auth listener normally does this; don't clear the guest cache a second time.
-    if (userId === signingOutUser) stopSync({ clearLocal: true });
+  if (db) {
+      const result = await db.auth.signOut();
+      if (result.error) throw result.error;
   }
+  if (userId === signingOutUser) stopSync({ clearLocal: true });
 }
 
 const onPageHide = () => void flushAll();
@@ -235,8 +250,8 @@ export async function startSync(uid: string, email: string | null, name: string 
   const data = await loadRows(db, uid, activeGeneration);
   if (uid !== userId || activeGeneration !== generation) return;
   if (data === null) {
-    // The per-account browser cache remains usable; later edits can still save and retry.
-    subscribeToStores();
+    loadBlocked = true;
+    // Do not upload an incomplete cache over an account we could not read.
     setStatus({ state: "error" });
     return;
   }
@@ -245,7 +260,13 @@ export async function startSync(uid: string, email: string | null, name: string 
   applyingRemote = true;
   try {
     for (const [key, store] of Object.entries(SYNCED)) {
-      if (remote.has(key)) store.set(() => remote.get(key));
+      if (key === "companion-chat" && !settingsStore.get().saveChatHistory) {
+        store.set(() => []);
+      } else if (remote.has(key)) {
+        store.set(() => remote.get(key));
+      } else if (remote.size === 0 && guestSnapshot) {
+        store.set(() => guestSnapshot[key]);
+      }
     }
   } finally {
     applyingRemote = false;
@@ -253,20 +274,29 @@ export async function startSync(uid: string, email: string | null, name: string 
   subscribeToStores();
 
   for (const key of Object.keys(SYNCED)) {
-    if (!remote.has(key)) queueSave(key, guestSnapshot?.[key] ?? valueFor(key));
+    if (!remote.has(key)) queueSave(key);
+    if (key === "companion-chat" && !settingsStore.get().saveChatHistory) {
+      const history = remote.get(key);
+      if (Array.isArray(history) && history.length) queueSave(key, []);
+    }
   }
-  if (pending === 0 && timers.size === 0) setStatus({ state: "saved" });
+  if (!busy()) setStatus({ state: failed.size ? "error" : "saved" });
 }
 
 function deactivate() {
   generation += 1;
+  loadBlocked = false;
   for (const timer of timers.values()) clearTimeout(timer);
   timers.clear();
   scheduledJobs.clear();
   revisions.clear();
+  failed.clear();
   unsubscribers.forEach((unsubscribe) => unsubscribe());
   unsubscribers = [];
-  if (typeof window !== "undefined") window.removeEventListener("pagehide", onPageHide);
+  if (typeof window !== "undefined") {
+    window.removeEventListener("pagehide", onPageHide);
+    window.removeEventListener("online", retryFailedSaves);
+  }
   userId = null;
 }
 

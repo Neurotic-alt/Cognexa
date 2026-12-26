@@ -1,3 +1,4 @@
+import { accountLoadBlocked, signOutStudent, accountGeneration, useSyncStatus } from "@/lib/data/cloud-sync";
 import { FocusClock } from "./FocusClock";
 import type { ReactNode } from "react";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -7,6 +8,7 @@ import { WelcomeGate } from "./WelcomeGate";
 import { ThemeToggle } from "./ThemeToggle";
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const sync = useSyncStatus();
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
@@ -22,7 +24,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             <ThemeToggle />
           </header>
           <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-            <WelcomeGate>{children}</WelcomeGate>
+            <WelcomeGate>
+              {sync.state === "loading" ? <p role="status">Loading your study records…</p> :
+                accountLoadBlocked() ? <section role="alert" className="surface-card space-y-3 p-5">
+                  <h2 className="font-medium">We couldn’t load your study records</h2>
+                  <p>Reconnect and try again. Editing is paused to protect saved progress.</p>
+                  <button className="rounded-lg border p-2" onClick={() => window.location.reload()}>Retry</button>
+                  <button className="ml-2 p-2" onClick={() => void signOutStudent().catch(() => window.alert("Sign-out failed."))}>Sign out</button>
+                </section> : <div key={accountGeneration()}>{children}</div>}
+            </WelcomeGate>
           </div>
         </SidebarInset>
       </div>

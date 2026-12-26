@@ -34,8 +34,8 @@ vi.mock("@/lib/data/backend", () => ({
   }),
 }));
 
-import { signOutStudent, startSync, stopSync } from "@/lib/data/cloud-sync";
-import { missionDaysStore, questionHistoryStore } from "@/lib/data/stores";
+import { accountLoadBlocked, retryFailedSaves, signOutStudent, startSync, stopSync } from "@/lib/data/cloud-sync";
+import { chatStore, missionDaysStore, questionHistoryStore } from "@/lib/data/stores";
 
 const baseRows: Record<string, Json> = {
   "question-history": [],
@@ -193,4 +193,44 @@ describe("Account-scoped cloud sync", () => {
       data: ["2026-12-12"],
     });
   });
+});
+
+it("restores guest work immediately for a blank account only", async () => {
+  questionHistoryStore.set(() => ["My practice"]);
+  await startSync("empty", null);
+  expect(questionHistoryStore.get()).toEqual(["My practice"]);
+  seedAccount("second");
+  await startSync("second", null);
+  expect(questionHistoryStore.get()).toEqual([]);
+});
+
+it("does not restore old messages after history is turned off", async () => {
+  seedAccount("private", { settings: { saveChatHistory: false }, "companion-chat": [{ text: "old" }] });
+  await startSync("private", null);
+  expect(chatStore.get()).toEqual([]);
+  await vi.advanceTimersByTimeAsync(900);
+  expect(mocks.upserts).toEqual([{ user_id: "private", key: "companion-chat", data: [] }]);
+});
+
+it("blocks writes when account loading never succeeds", async () => {
+  mocks.loadErrors = Array(4).fill({message: "offline"});
+  const loading = startSync("offline", null);
+  await vi.advanceTimersByTimeAsync(8000);
+  await loading;
+  expect(accountLoadBlocked()).toBe(true);
+  questionHistoryStore.set(() => ["new"]);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(mocks.upserts).toEqual([]);
+});
+
+it("recovers an exhausted save without replaying successful keys", async () => {
+  seedAccount("reconnect");
+  await startSync("reconnect", null);
+  mocks.saveErrors = Array(4).fill({message: "offline"});
+  missionDaysStore.set(() => ["2026-12-01"]);
+  await vi.advanceTimersByTimeAsync(9000);
+  expect(retryFailedSaves()).toBe(true);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(mocks.upserts).toHaveLength(5);
+  expect(retryFailedSaves()).toBe(false);
 });

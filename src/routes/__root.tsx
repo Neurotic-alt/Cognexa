@@ -150,7 +150,7 @@ function RootComponent() {
     let authRevision = 0;
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       authRevision += 1;
-      if (event === "SIGNED_IN" && session?.user) {
+      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session?.user) {
         void startSync(
           session.user.id,
           session.user.email ?? null,
@@ -166,7 +166,7 @@ function RootComponent() {
       if (authRevision !== initialRevision) return;
       const user = sessionData.session?.user;
       if (user) void startSync(user.id, user.email ?? null, accountName(user.user_metadata));
-    });
+    }).catch(() => { /* The auth listener can still restore a subsequent session. */ });
     return () => {
       authRevision += 1;
       data.subscription.unsubscribe();
