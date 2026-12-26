@@ -2,7 +2,8 @@ import { Fragment, type ReactNode } from "react";
 
 /** Renders **bold** inside a line. */
 function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+  return text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? <code key={i} className="rounded bg-muted px-1">{part.slice(1,-1)}</code> :
     part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
       <strong key={i} className="font-semibold text-foreground">
         {part.slice(2, -2)}
@@ -33,7 +34,20 @@ export function RichText({ text }: { text: string }) {
       bullets = [];
     }
   };
+  let code: string[] | null = null;
+  const renderCode = (body: string[]) => blocks.push(
+    <pre key={"code-" + blocks.length} tabIndex={0} className="max-w-full overflow-x-auto rounded-xl border bg-background p-3 text-xs">
+      <code>{body.join("\n")}</code>
+    </pre>
+  );
   for (const raw of lines) {
+    if (raw.trimStart().startsWith("```")) {
+      flush();
+      if (code) { renderCode(code); code = null; }
+      else code = [];
+      continue;
+    }
+    if (code) { code.push(raw); continue; }
     const line = raw.trimEnd();
     const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
     if (bullet) {
@@ -50,5 +64,6 @@ export function RichText({ text }: { text: string }) {
     );
   }
   flush();
-  return <div className="space-y-2 text-sm leading-relaxed">{blocks}</div>;
+  if (code) renderCode(code);
+  return <div className="min-w-0 [overflow-wrap:anywhere] space-y-2 text-sm leading-relaxed">{blocks}</div>;
 }

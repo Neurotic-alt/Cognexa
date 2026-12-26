@@ -67,6 +67,12 @@ function PlannerPage() {
   }
 
   const days = getWeekDays(addWeeks(today, weekOffset));
+  const overdue = tasks.filter(t => !t.done && t.date < toISODate(today));
+  const moveTask = (id: string, date: string) => {
+    if (!date) return;
+    tasksStore.set(list => list.map(task => task.id === id ? { ...task, date } : task));
+    toast.success("Moved to " + format(parseISO(date), "d MMM yyyy"));
+  };
   const weekKeys = days.map(toISODate);
   const weekTasks = tasks.filter((t) => weekKeys.includes(t.date));
   const weekMinutes = weekTasks.reduce((s, t) => s + t.durationMin, 0);
@@ -144,6 +150,17 @@ function PlannerPage() {
             </div>
           </div>
 
+          {weekOffset === 0 && overdue.length > 0 && (
+            <details className="surface-card p-4 text-sm">
+              <summary className="cursor-pointer font-medium">Overdue ({overdue.length}) · Reschedule</summary>
+              {overdue.map(task => (
+                <div key={task.id} className="mt-3 flex items-center justify-between gap-2 border-t pt-3">
+                  <span className="min-w-0 break-words">{task.title} · {format(parseISO(task.date), "d MMM")}</span>
+                  <Button size="sm" variant="soft" onClick={() => moveTask(task.id, todayKey)}>Move to today</Button>
+                </div>
+              ))}
+            </details>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
             {days.map((day) => {
               const key = toISODate(day);
@@ -197,9 +214,9 @@ function PlannerPage() {
                           <button
                             type="button"
                             aria-label={`Delete "${t.title}"`}
-                            onClick={() =>
-                              tasksStore.set((prev) => prev.filter((x) => x.id !== t.id))
-                            }
+                            onClick={() => {
+                              if (window.confirm("Delete task “" + t.title + "”?")) tasksStore.set(prev => prev.filter(x => x.id !== t.id));
+                            }}
                             className="absolute right-1.5 top-2 text-muted-foreground opacity-60 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
                           >
                             <Trash2 className="size-3.5" />
@@ -208,6 +225,16 @@ function PlannerPage() {
                         <p className={cn("mt-1 pl-6 text-[11px]", subjectStyle(t.subjectId).text)}>
                           {t.durationMin} min
                         </p>
+                        {!t.done && <details className="mt-1 text-xs">
+                          <summary className="cursor-pointer py-1 text-muted-foreground">Move</summary>
+                          <form onSubmit={event => {
+                            event.preventDefault();
+                            moveTask(t.id, String(new FormData(event.currentTarget).get("date") || ""));
+                          }}>
+                            <input required type="date" name="date" defaultValue={key} aria-label={"New date for " + t.title} className="w-full min-w-0 rounded border bg-background py-2"/>
+                            <Button size="sm" variant="soft" type="submit">Save</Button>
+                          </form>
+                        </details>}
                       </li>
                     ))}
                   </ul>
@@ -300,7 +327,9 @@ function ExamPanel({ today }: { today: Date }) {
                   <button
                     type="button"
                     aria-label={`Remove ${e.title}`}
-                    onClick={() => examsStore.set((prev) => prev.filter((x) => x.id !== e.id))}
+                    onClick={() => {
+                      if (window.confirm("Remove exam “" + e.title + "”?")) examsStore.set(prev => prev.filter(x => x.id !== e.id));
+                    }}
                     className="text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="size-4" />

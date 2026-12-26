@@ -15,7 +15,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import {
-  DemoBadge,
   EmptyState,
   LoadingBlock,
   PageHeader,
@@ -30,12 +29,13 @@ import {
   WeakAreasCard,
   WeeklySummaryCard,
 } from "@/components/app/learning";
-import { DEMO_SUBJECT_PROGRESS } from "@/lib/data/demo-data";
+import { ownQuizRows, quizOverview, subjectAccuracy } from "@/lib/analytics";
+import { quizStreak } from "@/lib/study-session";
 import { setTaskDone } from "@/lib/data/actions";
-import { examsStore, quizAttemptsStore, settingsStore, tasksStore } from "@/lib/data/stores";
+import { customQuizAttemptsStore, examsStore, quizAttemptsStore, settingsStore, tasksStore } from "@/lib/data/stores";
 import { useSyncStatus } from "@/lib/data/cloud-sync";
 import { greetingName } from "@/lib/greeting";
-import { SUBJECTS, getTopicName, subjectStyle } from "@/lib/data/subjects";
+import { SUBJECTS, subjectStyle } from "@/lib/data/subjects";
 import { completionPercent, daysUntil, tasksOn, toISODate, upcomingExams } from "@/lib/planner";
 import { useStore, useToday } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -80,16 +80,12 @@ function Dashboard() {
   const todayKey = today ? toISODate(today) : "";
   const todaysTasks = tasks ? tasksOn(tasks, todayKey) : [];
   const nextExam = today && exams ? upcomingExams(exams, today)[0] : undefined;
-  const avgScore =
-    attempts && attempts.some((a) => a.total > 0)
-      ? Math.round(
-          (attempts
-            .filter((a) => a.total > 0)
-            .reduce((s, a) => s + a.correct / a.total, 0) /
-            attempts.filter((a) => a.total > 0).length) *
-            100,
-        )
-      : 0;
+  const custom = useStore(customQuizAttemptsStore);
+  const rows = attempts && custom ? ownQuizRows(attempts, custom) : [];
+  const accuracy = quizOverview(rows).accuracy;
+  const subjects = subjectAccuracy(rows);
+  const streak = today ? quizStreak(rows.filter(r => r.correct + r.wrong > 0).map(r => r.takenAt), today) : 0;
+  const remaining = todaysTasks.filter(t => !t.done);
 
   return (
     <>
@@ -113,9 +109,10 @@ function Dashboard() {
         <div className="mb-4 flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
           <Bell className="size-4 shrink-0 text-primary-glow" />
           <span>
-            Reminder: you have {todaysTasks.filter((t) => !t.done).length} study{" "}
-            {todaysTasks.filter((t) => !t.done).length === 1 ? "task" : "tasks"} left today.
+            {remaining.reduce((sum,t) => sum + t.durationMin, 0)} min left across {remaining.length} study{" "}
+            {remaining.length === 1 ? "task" : "tasks"} today.
           </span>
+          <Link className="ml-auto font-medium underline" to="/planner">Plan</Link>
         </div>
       )}
 
@@ -126,9 +123,9 @@ function Dashboard() {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
-          label="Study streak"
-          value="6 days"
-          hint={<DemoBadge />}
+          label="Quiz streak"
+          value={streak + (streak === 1 ? " day" : " days")}
+          hint="Days with answers"
           icon={
             <span className="inline-flex items-center justify-center rounded-full bg-gold p-1.5 text-gold-foreground">
               <Flame />
@@ -142,9 +139,9 @@ function Dashboard() {
           icon={<Target />}
         />
         <StatCard
-          label="Average quiz score"
-          value={`${avgScore}%`}
-          hint="across all quizzes"
+          label="Quiz accuracy"
+          value={accuracy === null ? "–" : accuracy + "%"}
+          hint="Answered questions"
           icon={<Trophy />}
         />
         <StatCard
@@ -220,15 +217,16 @@ function Dashboard() {
       <section className="mt-8">
         <div className="mb-3 flex items-center gap-2">
           <h2 className="text-lg font-semibold">Subjects</h2>
-          <DemoBadge label="Demo mastery" />
+          <span className="text-xs text-muted-foreground">Your accuracy · Select to practise</span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {SUBJECTS.map((s) => {
             const style = subjectStyle(s.id);
-            const value = DEMO_SUBJECT_PROGRESS[s.id];
+            const value = subjects.find(row => row.subjectId === s.id)?.accuracy;
             return (
               <Link
                 key={s.id}
+                search={{ subject: s.id }}
                 to="/quiz"
                 className="surface-card group block p-4 transition-colors hover:border-primary/40"
               >
@@ -244,12 +242,12 @@ function Dashboard() {
                       {s.topics.map((t) => t.name).join(" · ")}
                     </p>
                   </div>
-                  <span className="font-display text-sm font-semibold">{value}%</span>
+                  <span className="font-display text-sm font-semibold">{value == null ? "Start →" : value + "%"}</span>
                 </div>
                 <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
                   <div
                     className={cn("h-full rounded-full", style.bar)}
-                    style={{ width: `${value}%` }}
+                    style={{ width: `${value ?? 0}%` }}
                   />
                 </div>
               </Link>
@@ -301,37 +299,23 @@ function Dashboard() {
             </Button>
           </CardHeader>
           <CardContent>
-            {!attempts ? (
+            {!attempts || !custom ? (
               <LoadingBlock />
+            ) : !rows.length ? (
+              <EmptyState title="No quizzes yet" description="Complete a quiz to see your results here." />
             ) : (
               <ul className="space-y-3">
-                {[...attempts]
-                  .sort((a, b) => b.takenAt.localeCompare(a.takenAt))
-                  .slice(0, 4)
-                  .map((a) => {
-                    const pct = Math.round((a.correct / a.total) * 100);
-                    return (
-                      <li key={a.id}>
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="truncate">{getTopicName(a.subjectId, a.topicId)}</span>
-                          <span className="font-medium">{pct}%</span>
-                        </div>
-                        <div className="mt-1.5 flex items-center gap-2">
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-gradient-primary"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                          {a.isDemo && (
-                            <span className="text-[10px] uppercase tracking-wide text-warning">
-                              demo
-                            </span>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
+                {rows.slice(0, 4).map((a, index) => (
+                  <li key={a.takenAt + index}>
+                    <Link to="/progress" className="flex items-center justify-between gap-3 rounded-lg text-sm hover:text-primary">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{a.topicName}</span>
+                        <span className="text-xs text-muted-foreground">{a.subjectName} · {format(parseISO(a.takenAt), "d MMM")}</span>
+                      </span>
+                      <span className="shrink-0 tabular-nums">{a.correct}/{a.total} correct</span>
+                    </Link>
+                  </li>
+                ))}
               </ul>
             )}
           </CardContent>

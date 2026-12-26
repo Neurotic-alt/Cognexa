@@ -502,6 +502,15 @@ function Message({
           </p>
         )}
         <RichText text={message.text} />
+        <button type="button" className="mt-2 rounded-lg border px-3 py-2 text-xs hover:bg-card"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(message.text);
+              toast.success("Answer copied");
+            } catch {
+              toast.error("Select the answer and copy it manually.");
+            }
+          }}>Copy answer</button>
         {message.practice && <PracticeCard question={message.practice} />}
         {practice && (
           <Link
