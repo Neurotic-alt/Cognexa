@@ -220,7 +220,7 @@ it("does not restore old messages after history is turned off", async () => {
   await startSync("private", null);
   expect(chatStore.get()).toEqual([]);
   await vi.advanceTimersByTimeAsync(900);
-  expect(mocks.upserts).toEqual([{ user_id: "private", key: "companion-chat", data: [] }]);
+  expect(mocks.upserts).toEqual([{ user_id: "private", key: "companion-chat", data: [], updated_at: expect.any(String) }]);
 });
 
 it("blocks writes when account loading never succeeds", async () => {

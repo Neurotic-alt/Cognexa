@@ -232,7 +232,7 @@ export function watchCompanion() {
   const channel = db.channel("companion-updates")
     .on("postgres_changes", { event: "*", schema: "public", table: "student_data",
       filter: "user_id=eq." + uid }, event => {
-      if ("key" in event.new && event.new.key === key) resume();
+      if ("key" in event.new && event.new["key"] === key) resume();
     }).subscribe();
   resume();
   const close = () => {
