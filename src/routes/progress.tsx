@@ -40,7 +40,7 @@ import {
 } from "@/components/app/learning";
 import { useSyncStatus } from "@/lib/data/cloud-sync";
 import { customQuizAttemptsStore, quizAttemptsStore } from "@/lib/data/stores";
-import { getTopicName, subjectStyle } from "@/lib/data/subjects";
+import { SUBJECTS, getTopicName, subjectStyle } from "@/lib/data/subjects";
 import {
   accuracyByDay,
   ownQuizRows,
@@ -97,6 +97,7 @@ function ProgressPage() {
   const subjects = subjectAccuracy(rows);
   const [range, setRange] = useState(14);
   const days = today ? accuracyByDay(rows, today, range) : [];
+  const activeDays = days.filter(d => d.questions > 0).length;
   const hasOwn = rows.length > 0;
   const signedIn = sync.state !== "guest";
 
@@ -197,9 +198,9 @@ function ProgressPage() {
                 </BarChart>
               </ChartContainer>
               <details className="mt-3 text-sm">
-                <summary className="cursor-pointer text-muted-foreground">Daily breakdown · {days.filter(d => d.questions > 0).length} active days</summary>
-                <table className="mt-2 w-full text-left text-xs tabular-nums">
-                  <thead><tr><th>Date</th><th>Questions</th><th>Accuracy</th></tr></thead>
+                <summary className="cursor-pointer text-muted-foreground">Daily breakdown · {activeDays} active {activeDays === 1 ? "day" : "days"}</summary>
+                <table aria-label="Daily accuracy breakdown" className="mt-2 w-full text-left text-xs tabular-nums">
+                  <thead><tr><th scope="col">Date</th><th scope="col">Questions</th><th scope="col">Accuracy</th></tr></thead>
                   <tbody>{[...days].reverse().map(day => <tr key={day.date} className="border-t">
                     <td className="py-2">{day.label}</td><td>{day.questions}</td>
                     <td>{day.accuracy === null ? "–" : day.accuracy + "%"}</td>
@@ -398,6 +399,10 @@ function SubjectLabel({ subjectId, name }: { subjectId: TopicPerformance["subjec
 }
 
 function TopicRow({ t }: { t: TopicPerformance }) {
+  const topic = SUBJECTS.find(s => s.id === t.subjectId)?.topics.find(v => v.name === t.topicName);
+  const target = t.subjectId
+    ? { subject: t.subjectId, ...(topic ? { topic: topic.id } : { customTopic: t.topicName }) }
+    : { customSubject: t.subjectName, customTopic: t.topicName };
   const status = STATUS[t.status];
   return (
     <TableRow className="hover:bg-surface">
@@ -441,6 +446,8 @@ function TopicRow({ t }: { t: TopicPerformance }) {
       </TableCell>
       <TableCell className="text-right">
         <Badge variant={status.variant}>{status.label}</Badge>
+        <Link className="mt-1 block py-1 text-xs font-medium text-primary underline"
+          to="/quiz" search={{...target, count: 10}} aria-label={"Practise " + t.topicName}>Practise</Link>
       </TableCell>
     </TableRow>
   );

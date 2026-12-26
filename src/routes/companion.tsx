@@ -1,3 +1,4 @@
+import { accountGeneration } from "@/lib/data/cloud-sync";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { practiceTopicFor } from "@/lib/practice-topic";
@@ -118,8 +119,22 @@ function CompanionPage() {
   });
   const [mode, setMode] = useState<CompanionMode>(search.mode ?? "explain");
   const [input, setInput] = useState("");
-  const messages = useStore(chatStore) ?? [];
-  const setMessages = (update: (prev: ChatMessage[]) => ChatMessage[]) => chatStore.set(update);
+  const keepHistory = useStore(settingsStore)?.saveChatHistory === true;
+  const saved = useStore(chatStore);
+  const [privateMessages, setPrivateMessages] = useState<ChatMessage[]>([]);
+  const messages = keepHistory ? saved ?? [] : privateMessages;
+  const requestId = useRef(0);
+  const setMessages = (update: (prev: ChatMessage[]) => ChatMessage[]) => {
+    if (keepHistory) chatStore.set(update);
+    else setPrivateMessages(update);
+  };
+  const clearChat = () => {
+    requestId.current++;
+    pendingRef.current = false;
+    setPending(false);
+    setMessages(() => []);
+    setSelectedMaterials([]);
+  };
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -145,7 +160,10 @@ function CompanionPage() {
       ...(target.topicName ? { topicLabel: target.topicName } : {}),
     };
     const studentText = (trimmed || (selectedMaterials.length ? "Explain this uploaded page." : "Give me a practice question")).slice(0, MAX_QUESTION_CHARS);
-    const previous = chatStore.get();
+    const id = ++requestId.current;
+    const scope = accountGeneration();
+    const current = () => mounted.current && id === requestId.current && scope === accountGeneration();
+    const previous = keepHistory ? chatStore.get() : messages;
     const turn = previous.filter((m) => m.role === "companion").length;
     setMessages((prev) => [
       ...prev,
@@ -187,6 +205,7 @@ function CompanionPage() {
       const result = selectedMaterials.length
         ? await askMaterial({ data: { request, paths: selectedMaterials } })
         : await askTutor({ data: request });
+      if (!current()) return;
       if (!result.ok && selectedMaterials.length) throw new Error("Material analysis failed");
       if ("notices" in result && Array.isArray(result.notices)) result.notices.forEach(n => toast.info(String(n)));
 
@@ -202,6 +221,7 @@ function CompanionPage() {
           }
         : sample();
     } catch {
+      if (!current()) return;
       if (selectedMaterials.length) {
         toast.error("Couldn't analyse your materials. Your files are saved; please retry your question.");
         setInput(studentText); pendingRef.current = false; setPending(false); return;
@@ -213,13 +233,10 @@ function CompanionPage() {
     setPending(false);
   };
 
-  // Respect the "Keep chat history" privacy setting.
+  const mounted = useRef(true);
   useEffect(() => {
-    const clearIfNotKept = () => {
-      if (!settingsStore.get().saveChatHistory) chatStore.set(() => []);
-    };
-    clearIfNotKept();
-    return clearIfNotKept;
+    mounted.current = true;
+    return () => { mounted.current = false; };
   }, []);
 
   // Arriving from a quick action elsewhere (e.g. "Explain this" on a quiz question) asks it once.
@@ -254,7 +271,7 @@ function CompanionPage() {
         description="Choose a subject and a mode, then ask your question."
         actions={
           messages.length > 0 && (
-            <Button variant="outline" size="sm" onClick={() => { chatStore.set(() => []); setSelectedMaterials([]); }}>
+            <Button variant="outline" size="sm" onClick={clearChat}>
               <RotateCcw /> New chat
             </Button>
           )
@@ -411,13 +428,21 @@ function CompanionPage() {
                 );
               })}
             </div>
+            <div className="flex justify-between gap-2 text-xs text-muted-foreground">
+              <span>{keepHistory ? "Shift + Enter for a new line" : "Chat history off · Session only"}</span>
+              <span>{input.length}/{MAX_QUESTION_CHARS}</span>
+            </div>
             <div className="flex items-end gap-2">
               <Textarea
                 value={input}
                 maxLength={MAX_QUESTION_CHARS}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  e.target.style.height = "auto";
+                  e.target.style.height = Math.min(160, e.target.scrollHeight) + "px";
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     void send(input);
                   }
@@ -436,7 +461,7 @@ function CompanionPage() {
                 variant="hero"
                 size="icon"
                 className="size-11 shrink-0"
-                disabled={pending || uploadBusy}
+                disabled={pending || uploadBusy || (!input.trim() && mode !== "practice" && !selectedMaterials.length)}
                 aria-label="Send"
               >
                 <Send />

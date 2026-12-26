@@ -1,0 +1,41 @@
+name: Study app checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Unit and component tests
+        run: bun run test
+      - name: Production build
+        if: success() || failure()
+        run: bun run build
+      - name: Type check
+        if: success() || failure()
+        run: bun run tsc --noEmit
+      - name: Chrome guest checks
+        run: |
+          npm install --prefix "$RUNNER_TEMP/smoke" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0 wrangler@4
+          cp scripts/study-smoke.mjs "$RUNNER_TEMP/smoke/"
+          "$RUNNER_TEMP/smoke/node_modules/.bin/wrangler" dev --local --config .output/server/wrangler.json --ip 127.0.0.1 --port 4173 --show-interactive-dev-session=false > "$RUNNER_TEMP/vite.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --retry 10 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:4173/ -o /dev/null || { tail -50 "$RUNNER_TEMP/vite.log"; exit 1; }
+          node "$RUNNER_TEMP/smoke/study-smoke.mjs" || { tail -40 "$RUNNER_TEMP/vite.log"; exit 1; }
