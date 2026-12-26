@@ -26,8 +26,9 @@ export function WelcomeGate({ children }: { children: ReactNode }) {
     let authRevision = 0;
     const { data } = supabase.auth.onAuthStateChange((_e, session) => {
       authRevision += 1;
-      if (session) setState("in");
-      else if (!guestSelected()) setState("welcome");
+      // A null INITIAL_SESSION may settle before getSession. Resolve the gate
+      // for returning guests here too, since the older lookup is now stale.
+      setState(session || guestSelected() ? "in" : "welcome");
     });
     const initialRevision = authRevision;
     void supabase.auth.getSession().then(({ data: sessionData }) => {
