@@ -46,7 +46,10 @@ try {
     await visit("/progress");
     await button("7 days").click();
     await page.getByText(/Daily breakdown/).click();
-    await page.getByRole("columnheader", {name:"Date", exact:true}).first().waitFor();
+    const breakdown = page.locator('table[aria-label="Daily accuracy breakdown"]');
+    await breakdown.getByText("Date", {exact:true}).waitFor();
+    assert.equal(await breakdown.locator("tbody tr").count(), 7);
+    assert.equal(await breakdown.locator("tbody tr").first().locator("td").nth(1).innerText(), "5");
     await checkWidth("Progress");
     await visit("/settings");
     const download = page.waitForEvent("download");
