@@ -1,3 +1,4 @@
+import { useStorageWarning } from "@/lib/store";
 import { accountLoadBlocked, signOutStudent, accountGeneration, useSyncStatus } from "@/lib/data/cloud-sync";
 import { FocusClock } from "./FocusClock";
 import type { ReactNode } from "react";
@@ -9,6 +10,7 @@ import { ThemeToggle } from "./ThemeToggle";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const sync = useSyncStatus();
+  const storageWarning = useStorageWarning();
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
@@ -20,11 +22,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="text-muted-foreground hover:text-foreground"
             />
             <Logo className="hidden sm:flex md:hidden" />
-            <FocusClock />
+            <FocusClock key={accountGeneration()} />
             <ThemeToggle />
           </header>
           <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <WelcomeGate>
+              {storageWarning && <p role="alert" className="mb-4 rounded-xl border border-warning p-3 text-sm">
+                Browser storage is full or blocked. Recent changes may disappear when you reload. Download your progress from Settings.
+              </p>}
               {sync.state === "loading" ? <p role="status">Loading your study records…</p> :
                 accountLoadBlocked() ? <section role="alert" className="surface-card space-y-3 p-5">
                   <h2 className="font-medium">We couldn’t load your study records</h2>

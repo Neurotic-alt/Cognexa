@@ -1,8 +1,11 @@
+import { settingsStore } from "@/lib/data/stores";
+import { useStore } from "@/lib/store";
 import { useEffect, useState } from "react";
 import { remainingSeconds } from "@/lib/study-session";
 import { Button } from "@/components/ui/button";
 
 export function FocusClock() {
+  const preferred = useStore(settingsStore)?.sessionLengthMin ?? 25;
   const [minutes, setMinutes] = useState(25);
   const [seconds, setSeconds] = useState(1500);
   const [until, setUntil] = useState<number | null>(null);
@@ -11,6 +14,11 @@ export function FocusClock() {
     setMinutes(duration);
     setSeconds(duration * 60);
   };
+  useEffect(() => {
+    if (until === null && seconds === minutes * 60) reset(preferred);
+    // Only apply a changed preference to an idle clock.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preferred]);
   useEffect(() => {
     if (until === null) return;
     const tick = () => {
@@ -27,11 +35,11 @@ export function FocusClock() {
   }, [until]);
 
   return (
-    <div className="ml-auto flex items-center gap-1">
+    <div className="ml-auto flex min-w-0 items-center gap-1">
       <select aria-label="Focus duration" disabled={until !== null} value={minutes}
-        className="rounded-lg border bg-card px-1 py-2 text-xs"
+        className="min-w-0 rounded-lg border bg-card px-1 py-2 text-xs"
         onChange={e => reset(Number(e.target.value))}>
-        {[5, 15, 25, 45].map(m => <option key={m} value={m}>{m} min</option>)}
+        {Array.from(new Set([5, 15, 25, 45, preferred, minutes])).sort((a,b) => a - b).map(m => <option key={m} value={m}>{m} min</option>)}
       </select>
       <Button size="sm" variant="soft" className="gap-1 px-2 tabular-nums"
         onClick={() => {

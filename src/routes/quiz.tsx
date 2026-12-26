@@ -123,6 +123,11 @@ function QuizStudio() {
   const generateBatch = useServerFn(generateQuizFn);
   const generateMaterialBatch = useServerFn(generateMaterialQuizFn);
   const generationRef = useRef(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const [sourcePaths] = useState(search.materials ?? []);
   const [generationProgress, setGenerationProgress] = useState(0);
   const [adaptive, setAdaptive] = useState(false);
@@ -191,7 +196,7 @@ function QuizStudio() {
           const res = sourcePaths.length
             ? await generateMaterialBatch({ data: { request, paths: sourcePaths } })
             : await generateBatch({ data: request });
-          if (scope !== accountGeneration()) return;
+          if (!active.current || scope !== accountGeneration()) return;
           // Failed calls may already be billed: stop rather than automatically replaying them.
           if (!res.ok) throw new Error("Couldn't finish this batch. Your quiz hasn't started; try again when ready.");
           accepted = uniqueQuestions(res.questions, request.exclude);
@@ -210,7 +215,7 @@ function QuizStudio() {
       setQuestions(accumulated.map((q, i) => ({ ...q, id: q.id + "-" + i })));
       setFlagged({}); setFocus("all"); setAnswers({}); setChecked({}); setPhase("taking");
       window.scrollTo({ top: 0 });
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't generate a quiz. Please try again."); }
+    } catch (e) { if (active.current && scope === accountGeneration()) toast.error(e instanceof Error ? e.message : "Couldn't generate a quiz. Please try again."); }
     finally { generationRef.current = false; setLoading(null); }
   };
 
@@ -516,7 +521,7 @@ function QuizStudio() {
       {phase !== "setup" && (
         <div className="max-w-3xl space-y-4">
           {phase === "taking" && localLabel && <p className="text-sm text-muted-foreground">{localLabel} · Local practice · No AI used</p>}
-          <section className="surface-card p-4" aria-label="Question navigator">
+          <section id="question-navigator" tabIndex={-1} className="surface-card p-4" aria-label="Question navigator">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <strong>{phase === "results" ? "Review solutions" : answeredCount + " of " + questions.length + " answered"}</strong>
               {phase === "results" ? (
@@ -610,7 +615,7 @@ function QuizStudio() {
                         >
                           {String.fromCharCode(65 + oi)}
                         </span>
-                        <span className="flex-1">{opt}</span>
+                        <span className="min-w-0 flex-1">{opt}</span>
                         {showResult && isAnswer && <CheckCircle2 className="size-4 text-success" />}
                         {showResult && picked && !isAnswer && (
                           <XCircle className="size-4 text-destructive" />
@@ -669,7 +674,7 @@ function QuizStudio() {
               </CardContent>
             </Card>
           ))}
-          <Button variant="outline" onClick={() => document.querySelector<HTMLElement>('[aria-label="Question navigator"] button')?.focus()}>Back to questions</Button>
+          <Button variant="outline" onClick={() => document.getElementById("question-navigator")?.focus()}>Back to questions</Button>
 
           {phase === "taking" && (
             <div className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card/95 p-3 pl-5 shadow-card backdrop-blur">

@@ -32,7 +32,7 @@ import { LoadingBlock, PageHeader } from "@/components/app/common";
 import { settingsStore } from "@/lib/data/stores";
 import { restartIntro } from "@/lib/intro";
 import type { StudentSettings } from "@/lib/data/types";
-import { resetAllStores, useStore } from "@/lib/store";
+import { hasStorageWarning, resetAllStores, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/settings")({
@@ -114,23 +114,20 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
   const save = (e: FormEvent) => {
     e.preventDefault();
     const name = form.name.trim().slice(0, 40);
-    if (!name) {
-      toast.error("Please enter your name");
-      return;
-    }
     if (initial.saveChatHistory && !form.saveChatHistory && chatStore.get().length &&
       !window.confirm("Turn off history and clear previously saved Companion messages?")) return;
     settingsStore.set(() => ({ ...form, name }));
     if (!form.saveChatHistory) chatStore.set(() => []);
     setForm({ ...form, name });
-    toast.success("Settings saved");
+    if (hasStorageWarning()) toast.warning("Browser storage unavailable. Check your sync status.");
+    else toast.success("Settings updated");
   };
 
   return (
     <form onSubmit={save} className="max-w-3xl space-y-4 pb-24">
       <Section icon={<User />} title="Student profile">
         <div className="grid gap-4 sm:grid-cols-2">
-          <FieldRow label="Display name" htmlFor="name">
+          <FieldRow label="Display name (optional)" htmlFor="name">
             <Input
               id="name"
               value={form.name}
@@ -336,6 +333,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
                   <AlertDialogAction
                     onClick={() => {
                       resetAllStores();
+                      if (hasStorageWarning()) { toast.error("Could not reset all browser data."); return; }
                       toast.success("Data reset");
                       window.location.reload();
                     }}

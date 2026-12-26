@@ -46,6 +46,22 @@ export function normalizeStringList(value: unknown): string[] {
 }
 
 const STORAGE_PREFIX = "revisewise:v1:";
+const failedWrites = new Set<symbol>();
+const healthListeners = new Set<() => void>();
+function reportWrite(id: symbol, ok: boolean) {
+  const previous = failedWrites.size;
+  if (ok) failedWrites.delete(id);
+  else failedWrites.add(id);
+  if (previous !== failedWrites.size) healthListeners.forEach(fn => fn());
+}
+function listenStorage(listener: () => void) {
+  healthListeners.add(listener);
+  return () => { healthListeners.delete(listener); };
+}
+export function useStorageWarning() {
+  return useSyncExternalStore(listenStorage, () => failedWrites.size > 0, () => false);
+}
+export function hasStorageWarning() { return failedWrites.size > 0; }
 const registry: PersistentStore<unknown>[] = [];
 
 interface StoreOptions {
@@ -58,6 +74,7 @@ export function createPersistentStore<T>(
   seed: () => T,
   options: StoreOptions = {},
 ): PersistentStore<T> {
+  const writeId = Symbol(key);
   let scope: string | null = null;
   let state: T | undefined;
   const listeners = new Set<() => void>();
@@ -84,21 +101,26 @@ export function createPersistentStore<T>(
       try {
         window.localStorage.setItem(storageKey(), JSON.stringify(state));
       } catch {
-        /* storage full or blocked — keep in memory */
+        reportWrite(writeId, false);
+        emit();
+        return;
       }
+      reportWrite(writeId, true);
       emit();
     },
     reset() {
       try {
         window.localStorage.removeItem(storageKey());
+        reportWrite(writeId, true);
       } catch {
-        /* ignore */
+        reportWrite(writeId, false);
       }
       state = undefined;
       emit();
     },
     setScope(userId) {
       if (scope === userId) return;
+      reportWrite(writeId, true);
       scope = userId;
       // Never carry the previous account's in-memory state into the new scope.
       state = undefined;

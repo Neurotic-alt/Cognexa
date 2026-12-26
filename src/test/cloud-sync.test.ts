@@ -1,3 +1,4 @@
+import { hasStorageWarning } from "@/lib/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Json } from "@/integrations/supabase/types";
 
@@ -233,4 +234,18 @@ it("recovers an exhausted save without replaying successful keys", async () => {
   await vi.advanceTimersByTimeAsync(1);
   expect(mocks.upserts).toHaveLength(5);
   expect(retryFailedSaves()).toBe(false);
+});
+
+it("retains progress in memory and clears the warning after storage recovers", () => {
+  const original = Storage.prototype.setItem;
+  try {
+    Storage.prototype.setItem = () => { throw new Error("quota"); };
+    missionDaysStore.set(() => ["2026-12-02"]);
+    expect(hasStorageWarning()).toBe(true);
+    expect(missionDaysStore.get()).toEqual(["2026-12-02"]);
+  } finally {
+    Storage.prototype.setItem = original;
+  }
+  missionDaysStore.set(days => [...days]);
+  expect(hasStorageWarning()).toBe(false);
 });
