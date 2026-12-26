@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+const origin = "http://127.0.0.1:4173";
+try {
+  for (const width of [375, 1366]) {
+    const page = await browser.newPage({ viewport: { width, height: 820 }, reducedMotion: "reduce" });
+    page.setDefaultTimeout(15000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("dialog", dialog => dialog.accept());
+    const button = name => page.getByRole("button", { name, exact: true });
+    const checkWidth = async label => {
+      const excess = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(excess <= 1, label + " exceeded viewport by " + excess + "px");
+    };
+    const visit = async path => {
+      const response = await page.goto(origin + path, {waitUntil: "domcontentloaded"});
+      assert.equal(response?.ok(), true, path);
+    };
+    await visit("/");
+    await button("Continue as Guest").click();
+    await button("Skip").click();
+    await page.getByText("Daily goal", {exact:true}).first().waitFor();
+    await checkWidth("Dashboard");
+    await visit("/quiz");
+    await button("5 PCM numericals").click();
+    const question = page.locator("#question-0");
+    await question.getByRole("radio").first().click();
+    await question.getByRole("button", {name: "Flag", exact:true}).click();
+    await page.locator("#question-1").getByRole("button", {name: /Skip/}).click();
+    await button("Undo skip").click();
+    await checkWidth("Quiz");
+    await button("Submit answers").click();
+    await button("Wrong & skipped").click();
+    await page.getByText(/Recall cards/).click();
+    await button("Reveal answer").click();
+    await button("Got it").click();
+    await button("Plan review tomorrow").first().click();
+    await checkWidth("Results");
+    await visit("/progress");
+    await button("7 days").click();
+    await page.getByText(/Daily breakdown/).click();
+    await page.getByRole("columnheader", {name:"Date", exact:true}).first().waitFor();
+    await checkWidth("Progress");
+    await visit("/settings");
+    const download = page.waitForEvent("download");
+    await button("Download progress").click();
+    const file = await download;
+    const { readFile } = await import("node:fs/promises");
+    const data = JSON.parse(await readFile(await file.path(), "utf8"));
+    assert.equal(data.quizzes.reduce((n,q) => n + q.total, 0), 5);
+    assert.ok(data.tasks.some(t => t.title.startsWith("Review ")));
+    assert.ok(!("chat" in data));
+    await checkWidth("Settings");
+    for (const path of ["/planner", "/companion"]) {
+      await visit(path);
+      await page.getByRole("heading", {level:1}).first().waitFor();
+      await checkWidth(path);
+    }
+    assert.deepEqual(errors, []);
+    console.log("Smoke passed at " + width + "px");
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - uses: oven-sh/setup-bun@v2
@@ -30,3 +30,12 @@ jobs:
       - name: Type check
         if: success() || failure()
         run: bun run tsc --noEmit
+      - name: Chrome guest checks
+        run: |
+          npm install --prefix "$RUNNER_TEMP/smoke" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+          cp scripts/study-smoke.mjs "$RUNNER_TEMP/smoke/"
+          bun run dev --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/vite.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --retry 25 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:4173/ -o /dev/null || { tail -50 "$RUNNER_TEMP/vite.log"; exit 1; }
+          node "$RUNNER_TEMP/smoke/study-smoke.mjs"
