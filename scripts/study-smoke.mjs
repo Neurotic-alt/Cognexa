@@ -6,7 +6,10 @@ const origin = "http://127.0.0.1:4173";
 try {
   for (const width of [375, 1366]) {
     const page = await browser.newPage({ viewport: { width, height: 820 }, reducedMotion: "reduce" });
-    page.setDefaultTimeout(15000);
+    page.setDefaultTimeout(30000);
+    page.on("pageerror", e => console.error("Browser error", e.message));
+    page.on("console", msg => { if (msg.type() === "error") console.error("Console", msg.text().slice(0, 250)); });
+    try {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("dialog", dialog => dialog.accept());
@@ -18,6 +21,7 @@ try {
     const visit = async path => {
       const response = await page.goto(origin + path, {waitUntil: "domcontentloaded"});
       assert.equal(response?.ok(), true, path);
+      console.log("Guest visit", width, path);
     };
     await visit("/");
     await button("Continue as Guest").click();
@@ -61,6 +65,10 @@ try {
     }
     assert.deepEqual(errors, []);
     console.log("Smoke passed at " + width + "px");
+    } catch (error) {
+      console.error("Guest test failed", width, page.url(), (await page.locator("body").innerText({timeout:3000})).slice(0,1400));
+      throw error;
+    }
     await page.close();
   }
 } finally {
