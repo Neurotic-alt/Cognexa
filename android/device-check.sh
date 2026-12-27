@@ -6,7 +6,17 @@ sudo apt-get update -qq
 sudo apt-get install -y libpulse0 libxkbcommon-x11-0 libxcb-cursor0
 df -h /home
 sdkmanager "emulator" "$image"
+export ANDROID_USER_HOME="$HOME/.android"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd -d pixel_2 -n CognexaTest -k "$image" --force
+if [[ ! -f "$ANDROID_AVD_HOME/CognexaTest.ini" ]]; then
+  avd_ini=$(find "$HOME" "$RUNNER_TEMP" -name CognexaTest.ini -print -quit)
+  test -n "$avd_ini"
+  export ANDROID_AVD_HOME="$(dirname "$avd_ini")"
+fi
+emulator -list-avds
 if [[ ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(whoami):rw" /dev/kvm; fi
 adb start-server
 emulator -avd CognexaTest -no-window -no-audio -no-boot-anim -no-snapshot -gpu software -no-metrics -memory 2048 -cores 2 -partition-size 1024 >"$RUNNER_TEMP/emulator.log" 2>&1 &
