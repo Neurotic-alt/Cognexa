@@ -30,7 +30,7 @@ it("handles powers, roots, calculus and singular systems",()=>{
  expect(solve("integrate 3x^2 + 2x from 0 to 2")).toContain("= 12");
  expect(solve("x+y=2;2x+2y=4")).toContain("Infinitely");
  expect(solve("x+y=2;2x+2y=5")).toBe("No solution.");
- for(const q of ["x^3=0","2^10000","integrate x^99","differentiate sin(x)","x^2+ = 0"])expect(solve(q)).toBeUndefined();
+ for(const q of ["x^3=0","2^10000","integrate x^99","differentiate sin(x^2)","x^2+ = 0"])expect(solve(q)).toBeUndefined();
 });
 it("recovers known solutions in over 3,000 generated questions",()=>{
  const signed=(n:number)=>n<0?String(n):"+"+n;
@@ -50,6 +50,7 @@ it("solves functions with explicit units and respects domains",()=>{
  expect(solve("log_2(1024)")).toContain("Result ≈ 10");
  expect(solve("log_1(5)")).toContain("domain");
  expect(solve("ln(0)")).toContain("domain");
+ expect(solve("differentiate sin(x)")).toContain("cos(x)");
  expect(solve("differentiate ln(3x + 2)")).toContain("3/(3x+2)");
  expect(solve("integrate cos(5x - 1)")).toContain("sin(5x-1)/5");
  expect(solve("integrate x*sin(x)")).toContain("(-x) · cos(x) + (1) · sin(x)");

@@ -250,7 +250,7 @@ function methods(raw:string){
   const simple=s.match(/^(integrate|differentiate) (sin|cos|exp|ln)\(([+-]?\d{0,5})\*?x(?:\s*([+-])\s*(\d{1,5}))?\)(?:\s*dx)?$/);
   if(simple){
     const [,cmd,fn,coeff,sign,offset]=simple;
-    if((!coeff||coeff==="+"||coeff==="-")&&s.includes("*")||cmd==="differentiate"&&s.endsWith("dx"))return undefined;
+    if(((!coeff||coeff==="+"||coeff==="-")&&s.includes("*"))||(cmd==="differentiate"&&s.endsWith("dx")))return undefined;
     const a=Number(coeff==="-"?-1:coeff==="+"||!coeff?1:coeff);
     if(!a)return undefined;
     const arg="("+(coeff==="+"?"":coeff)+"x"+(sign?sign+offset:"")+")";
@@ -269,7 +269,7 @@ function methods(raw:string){
     const [,fn,value,den,unit]=trig;
     const pi=value!.includes("pi"),degrees=!!unit&&unit!=="rad";
     if(!pi&&!unit)return "Specify degrees or radians, for example sin(30°) or sin(0.5 rad).";
-    if(pi&&degrees)return undefined;
+    if(pi&&degrees||value!.includes("*")&&!/\d\*pi$/.test(value!))return undefined;
     const n=pi?Number(value!.replace(/\*?pi$/,"")||1):Number(value);
     const d=Number(den??1);
     if(!d)return "Division by zero is undefined.";
@@ -288,6 +288,7 @@ function methods(raw:string){
   }
   const log=s.match(/^(ln|log(?:_?(\d{1,6}(?:\.\d+)?))?)\((-?\d{1,12}(?:\.\d{1,12})?)\)$/);
   if(log){
+    if(log[2]&&log[2].length>20)return undefined;
     const b=log[1]==="ln"?Math.E:Number(log[2]??10),x=Number(log[3]);
     if(x<=0||b<=0||b===1)return "Outside the real domain. The argument and base must be positive and the base cannot be 1.";
     return "Change of base: ln("+x+") / ln("+(log[1]==="ln"?"e":b)+")\nResult ≈ "+approx(Math.log(x)/Math.log(b));
