@@ -1,0 +1,32 @@
+{
+  "name": "Cognexa Study Companion",
+  "short_name": "Cognexa",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#35463b",
+  "background_color": "#f8f5ed",
+  "icons": [
+    {
+      "src": "/cognexa-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/cognexa-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Quiz Studio",
+      "url": "/quiz"
+    },
+    {
+      "name": "Revision Planner",
+      "url": "/planner"
+    }
+  ]
+}

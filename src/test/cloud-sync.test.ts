@@ -46,7 +46,27 @@ vi.mock("@/lib/data/backend", () => ({
 }));
 
 import { watchCompanion, accountLoadBlocked, retryFailedSaves, signOutStudent, startSync, stopSync } from "@/lib/data/cloud-sync";
-import { chatStore, missionDaysStore, questionHistoryStore } from "@/lib/data/stores";
+import { settingsStore, tasksStore, chatStore, missionDaysStore, questionHistoryStore } from "@/lib/data/stores";
+
+import { switchProfile } from "@/lib/preparation";
+
+it("restores two profiles and their separate planners from remote rows after clearing the browser",async()=>{
+  seedAccount("multi");
+  await startSync("multi",null);
+  settingsStore.set(s=>({...s,yearGroup:"Class 11",preparation:{goal:"sat",board:"CBSE",includeBoards:false,examDate:""}}));
+  tasksStore.set(()=>[{id:"a",date:"2027-01-01",title:"Algebra",subjectId:"maths",done:false,durationMin:30}]);
+  settingsStore.set(s=>switchProfile(s,"act"));
+  expect(tasksStore.get()).toEqual([]);
+  tasksStore.set(()=>[{id:"b",date:"2027-01-02",title:"Reading",subjectId:"english",done:false,durationMin:20}]);
+  await vi.advanceTimersByTimeAsync(5000);
+  for(const row of mocks.upserts) mocks.rows.get(row.user_id)?.set(row.key,row.data);
+  stopSync({clearLocal:true});
+  window.localStorage.clear();
+  await startSync("multi",null);
+  expect(tasksStore.get().map(t=>t.id)).toEqual(["b"]);
+  settingsStore.set(s=>switchProfile(s,"sat"));
+  expect(tasksStore.get().map(t=>t.id)).toEqual(["a"]);
+});
 
 const baseRows: Record<string, Json> = {
   "question-history": [],

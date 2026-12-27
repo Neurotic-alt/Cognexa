@@ -1,3 +1,5 @@
+import { weeklyPrompt } from "@/lib/revision-plan";
+import { tasksStore, quizAttemptsStore } from "@/lib/data/stores";
 import { accountGeneration, watchCompanion } from "@/lib/data/cloud-sync";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -245,7 +247,8 @@ function CompanionPage() {
     if (handledSearch.current) return;
     handledSearch.current = true;
     if (search.prompt) {
-      void send(search.prompt, search.mode ?? "explain");
+      // A shared link may prefill a draft but must not spend AI credits on page load.
+      setInput(search.prompt);
       void navigate({ search: {}, replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -292,6 +295,12 @@ function CompanionPage() {
 
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
         <aside className="surface-card h-fit space-y-5 p-4">
+          <Button variant="outline" className="w-full" disabled={pending || uploadBusy || !!selectedMaterials.length || !!input.trim()} onClick={()=>{
+            const prompt=weeklyPrompt(settingsStore.get(),new Date(),tasksStore.get(),quizAttemptsStore.get());
+            if(!prompt){toast.info("Complete a task or a subject quiz this week to start your report.");return;}
+            setInput(prompt);
+          }}>Prepare weekly report</Button>
+          <p className="text-xs text-muted-foreground">Review your last seven days of task and quiz totals, then send to generate your AI report. Sign-in required for live AI.</p>
           <MaterialPanel selected={selectedMaterials} onSelect={setSelectedMaterials} onAction={prompt => void send(prompt, "explain")} disabled={pending || uploadBusy} onBusy={setUploadBusy} />
           <div className="space-y-2">
             <label htmlFor="explanation-depth" className="text-xs font-medium text-muted-foreground">Explanation depth</label>

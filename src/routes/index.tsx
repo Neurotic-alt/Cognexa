@@ -1,3 +1,4 @@
+import { Revision } from "@/components/app/Revision";
 import { StudyPlan } from "@/components/app/Preparation";
 import { getExam as profileExam } from "@/lib/study-context";
 import { relevant, subjectsFor, target } from "@/lib/preparation";
@@ -114,6 +115,7 @@ function Dashboard() {
       />
 
       {settings?.preparation && attempts && today && <StudyPlan settings={settings} attempts={attempts} today={today}/>}
+      {settings?.preparation && attempts && today && tasks && <Revision key={settings.preparation.goal} settings={settings} attempts={attempts} today={today} tasks={tasks}/>}
       {settings?.reminders && remaining.length > 0 && (
         <div className="mb-4 flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
           <Bell className="size-4 shrink-0 text-primary-glow" />

@@ -106,6 +106,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/cognexa-192.png" },
       {
         rel: "stylesheet",
         href: appCss,
@@ -173,6 +175,11 @@ function RootComponent() {
     };
   }, []);
 
+  useEffect(() => {
+    if (import.meta.env.PROD && "serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/study-sw.js").catch(()=>console.warn("Offline fallback unavailable"));
+    }
+  }, []);
   return (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>

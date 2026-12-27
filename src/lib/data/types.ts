@@ -107,6 +107,9 @@ export interface ActivityEvent {
 }
 
 export interface StudentSettings {
+  originalGoal?: string;
+  extraChapters?: Record<string,Array<{name:string;subjectId:SubjectId}>>;
+  completedChapters?: Record<string,string[]>;
   examProfiles?: Array<{
     plan: NonNullable<StudentSettings["preparation"]>;
     yearGroup: string;

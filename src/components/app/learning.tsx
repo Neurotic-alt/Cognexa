@@ -339,7 +339,7 @@ export function SurpriseMeCard({ className }: { className?: string }) {
       <CardContent className="mt-auto">
         <Button variant="hero" className="w-full" asChild>
           <Link to="/quiz" search={{ surprise: true }}>
-            <Dices /> Start a surprise test
+            <Dices /> Set up a surprise test
           </Link>
         </Button>
       </CardContent>
