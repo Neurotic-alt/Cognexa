@@ -1,3 +1,4 @@
+import {externalAIAllowed} from "./study-privacy";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -35,6 +36,7 @@ export const generateQuizFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => quizInputSchema.parse(data))
   .handler(async ({ data }): Promise<GenerateQuizResult> => {
+    if(!externalAIAllowed())return {ok:false};
     const topics: QuizTopicRequest[] = data.topics;
     try {
       const { generateQuizText } = await import("./quiz-ai.server");

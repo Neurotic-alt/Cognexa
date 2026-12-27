@@ -1,3 +1,4 @@
+import {externalAIAllowed,localNotice} from "@/lib/study-privacy";
 import {ReportAI} from "@/components/app/ReportAI";
 import { weeklyPrompt } from "@/lib/revision-plan";
 import { tasksStore, quizAttemptsStore } from "@/lib/data/stores";
@@ -156,6 +157,7 @@ function CompanionPage() {
   };
 
   const send = async (text: string, sendMode: CompanionMode = mode, given?: SendTarget) => {
+    if(!externalAIAllowed()){toast.info(localNotice);return;}
     const trimmed = text.trim();
     if (uploadBusy || pendingRef.current || (!trimmed && sendMode !== "practice" && !selectedMaterials.length)) return;
     const target = given ?? currentTarget();
@@ -173,7 +175,7 @@ function CompanionPage() {
     const turn = previous.filter((m) => m.role === "companion").length;
     setMessages((prev) => [
       ...prev,
-      { id: newId("m"), role: "student", text: studentText, mode: sendMode, materialPaths: selectedMaterials, ...labels },
+      { id: newId("m"), createdAt:new Date().toISOString(), role: "student", text: studentText, mode: sendMode, materialPaths: selectedMaterials, ...labels },
     ]);
     logCompanionQuestion();
     setInput("");
@@ -234,7 +236,7 @@ function CompanionPage() {
       }
       reply = sample();
     }
-    setMessages((prev) => [...prev, { id: newId("m"), ...reply }]);
+    setMessages((prev) => [...prev, { id: newId("m"), createdAt:new Date().toISOString(), ...reply }]);
     pendingRef.current = false;
     setPending(false);
   };
@@ -294,8 +296,7 @@ function CompanionPage() {
       >
         <Info className="mt-0.5 size-4 shrink-0 text-primary-glow" />
         <p className="text-muted-foreground">
-          <span className="font-medium text-foreground">Powered by Gemini AI.</span> Answers can
-          contain mistakes — check important facts against your notes or ask your teacher.
+          <span className="font-medium text-foreground">Study history</span> · {localNotice}
         </p>
       </div>
 
@@ -306,7 +307,7 @@ function CompanionPage() {
             if(!prompt){toast.info("Complete a task or a subject quiz this week to start your report.");return;}
             setInput(prompt);
           }}>Prepare weekly report</Button>
-          <p className="text-xs text-muted-foreground">Review your last seven days of task and quiz totals, then send to generate your AI report. Sign-in required for live AI.</p>
+          <p className="text-xs text-muted-foreground">Review your last seven days of task and quiz totals. You can copy this draft for your own review.</p>
           <MaterialPanel selected={selectedMaterials} onSelect={setSelectedMaterials} onAction={prompt => void send(prompt, "explain")} disabled={pending || uploadBusy} onBusy={setUploadBusy} />
           <div className="space-y-2">
             <label htmlFor="explanation-depth" className="text-xs font-medium text-muted-foreground">Explanation depth</label>
@@ -434,7 +435,7 @@ function CompanionPage() {
                   <button
                     key={a.mode}
                     type="button"
-                    disabled={pending || uploadBusy || (!quickTarget && a.mode !== "practice")}
+                    disabled={!externalAIAllowed() || pending || uploadBusy || (!quickTarget && a.mode !== "practice")}
                     onClick={() => void send(quickTarget, a.mode)}
                     className="inline-flex items-center gap-1.5 rounded-full border bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -477,7 +478,7 @@ function CompanionPage() {
                 variant="hero"
                 size="icon"
                 className="size-11 shrink-0"
-                disabled={pending || uploadBusy || (!input.trim() && mode !== "practice" && !selectedMaterials.length)}
+                disabled={!externalAIAllowed() || pending || uploadBusy || (!input.trim() && mode !== "practice" && !selectedMaterials.length)}
                 aria-label="Send"
               >
                 <Send />

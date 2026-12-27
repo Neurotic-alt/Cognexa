@@ -23,6 +23,7 @@ export const isCompanionMode = (v: unknown): v is CompanionMode =>
   v === "explain" || v === "hint" || v === "practice" || v === "summarise";
 
 export interface ChatMessage {
+  createdAt?:string;
   materialPaths?: string[];
   id: string;
   role: "student" | "companion";

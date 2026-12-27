@@ -1,3 +1,4 @@
+import {externalAIAllowed} from "./study-privacy";
 import {confirmUpload} from "./confirm-upload";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -55,6 +56,7 @@ export const removeMaterialFn = createServerFn({ method: "POST" }).middleware([r
 export const askMaterialFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ request: tutorInputSchema, paths: pathsSchema }).parse(d))
   .handler(async ({ data, context }): Promise<AskTutorResult & { notices?: string[] }> => {
+    if(!externalAIAllowed())return {ok:false,error:"unavailable"};
     const { loadMaterials } = await import("./materials.server");
     const { askTutor } = await import("./tutor.server");
     try {
@@ -74,6 +76,7 @@ export const generateMaterialQuizFn = createServerFn({ method: "POST" }).middlew
     const { quizInputSchema } = await import("./quiz.functions");
     return z.object({ request: quizInputSchema, paths: pathsSchema }).parse(d);
   }).handler(async ({ data, context }) => {
+    if(!externalAIAllowed())return {ok:false as const};
     const { loadMaterials } = await import("./materials.server");
     const { generateQuizText } = await import("./quiz-ai.server");
     const { buildQuizPrompt, parseQuizReply } = await import("./quiz-ai");

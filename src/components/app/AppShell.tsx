@@ -1,3 +1,7 @@
+import {useEffect} from "react";
+import {useStore,useToday} from "@/lib/store";
+import {allChatStore,settingsStore} from "@/lib/data/stores";
+import {expireChats,reviewDue} from "@/lib/study-privacy";
 import { useStorageWarning } from "@/lib/store";
 import { accountLoadBlocked, signOutStudent, accountGeneration, useSyncStatus } from "@/lib/data/cloud-sync";
 import { FocusClock } from "./FocusClock";
@@ -10,6 +14,21 @@ import { ThemeToggle } from "./ThemeToggle";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const sync = useSyncStatus();
+  const prefs=useStore(settingsStore);
+  const today=useToday();
+  const ready=sync.state==="saved"||sync.state==="guest";
+  useEffect(()=>{
+    if(!ready||!today)return;
+    const current=settingsStore.get();
+    if(current.retentionMonths && current.saveChatHistory){
+      const rows=allChatStore.get(), next=expireChats(rows,current.retentionMonths,new Date());
+      if(next.length!==rows.length || next.some((m,i)=>m!==rows[i]))allChatStore.set(()=>next);
+    }
+    const stamp=new Date().toISOString();
+    if(current.reviewAfter && current.lastVisit?.slice(0,10)!==stamp.slice(0,10)){
+      settingsStore.set(s=>({...s,lastVisit:stamp,reviewPending:!!s.reviewPending||reviewDue(s.lastVisit,s.reviewAfter,new Date())}));
+    }
+  },[ready,today,prefs?.reviewAfter,prefs?.retentionMonths]);
   const storageWarning = useStorageWarning();
   return (
     <SidebarProvider>
@@ -27,6 +46,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </header>
           <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <WelcomeGate>
+              {prefs?.reviewPending && ready && <div className="mb-4 rounded-xl border p-4">
+                Welcome back. You asked to review your saved data after a break.
+                <a className="mx-2 underline" href="/settings">Privacy settings</a>
+                <button className="underline" onClick={()=>settingsStore.set(s=>({...s,reviewPending:false}))}>Keep my account</button>
+              </div>}
               {storageWarning && <p role="alert" className="mb-4 rounded-xl border border-warning p-3 text-sm">
                 Browser storage is full or blocked. Recent changes may disappear when you reload. Download your progress from Settings.
               </p>}

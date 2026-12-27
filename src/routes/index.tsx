@@ -1,3 +1,4 @@
+import {Campus} from "@/components/app/Campus";
 import { DashboardUpdates, StudyPulse } from "@/components/app/StudyPulse";
 import { GraphSummary } from "@/components/app/ErrorGraph";
 import { Revision } from "@/components/app/Revision";
@@ -98,6 +99,9 @@ function Dashboard() {
   const minutes = personal.reduce((total, task) => total + (task.done ? task.durationMin : 0), 0);
   const goal = Math.max(1, settings?.dailyGoalMin ?? 60);
 
+  if(today && settings && (settings.preparation?.goal==="university"||settings.preparation?.goal==="subject")){
+    return <><DashboardUpdates/><Campus key={settings.preparation.goal} settings={settings} today={today}/></>;
+  }
   return (
     <>
       <PageHeader

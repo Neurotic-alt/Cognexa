@@ -1,3 +1,4 @@
+import {externalAIAllowed,localNotice} from "@/lib/study-privacy";
 import {ReportAI} from "@/components/app/ReportAI";
 import { adaptive as buildMock } from "@/lib/study-upgrades";
 import { subjectsFor } from "@/lib/preparation";
@@ -189,6 +190,7 @@ function QuizStudio() {
   };
 
   const runAi = async (kind: "ai" | "surprise", topics: QuizTopicInput[], n: number) => {
+    if(!externalAIAllowed()){toast.info(localNotice);return;}
     if (generationRef.current) return;
     const scope = accountGeneration();
     generationRef.current = true;
@@ -366,7 +368,7 @@ function QuizStudio() {
                     {[30,60,90,120,180,240].map(n=><option key={n} value={n}>{n} seconds</option>)}
                   </select>
                 </label>
-                <p className="text-xs text-muted-foreground">Choose a practice set or generate exam questions below. Your timer starts when questions appear. Answers are marked on submission or when time runs out. Stay on this page. Practice timings are adjustable.</p>
+                <p className="text-xs text-muted-foreground">Choose a practice set below. Your timer starts when questions appear. Answers are marked on submission or when time runs out. Stay on this page. Practice timings are adjustable.</p>
               </>}
             </section>
             {!sourcePaths.length && <section className="space-y-3 rounded-xl border bg-gradient-soft p-4">
@@ -455,17 +457,16 @@ function QuizStudio() {
             )}
             </fieldset>
             <div className="flex flex-wrap gap-2">
-              <Button variant="hero" size="lg" onClick={generate} disabled={loading !== null}>
+              <Button variant="hero" size="lg" onClick={generate} disabled={!externalAIAllowed() || loading !== null}>
                 {loading === "ai" ? <Loader2 className="animate-spin" /> : <Sparkles />} Generate AI quiz
               </Button>
-              <Button variant="soft" size="lg" onClick={surprise} disabled={loading !== null}>
+              <Button variant="soft" size="lg" onClick={surprise} disabled={!externalAIAllowed() || loading !== null}>
                 {loading === "surprise" ? <Loader2 className="animate-spin" /> : <Dices />} Surprise me
               </Button>
             </div>
             {loading && <p role="status" className="text-sm text-primary-glow">Generating questions · {generationProgress}/{loading === "surprise" ? SURPRISE_QUESTION_COUNT : count}</p>}
             <p className="text-xs text-muted-foreground">
-              Surprise me asks AI for a {SURPRISE_QUESTION_COUNT}-question mix from topics that are due
-              for revision or need more practice, plus a few stretch questions.
+              {localNotice}
             </p>
           </CardContent>
         </Card>
