@@ -138,6 +138,38 @@ try {
     await page.clock.fastForward(181000);
     await button("Retake all").waitFor();
     assert.equal(await page.getByRole("timer",{name:"Mock test countdown"}).count(),0);
+    await visit("/companion");
+    await button("Prepare weekly report").click();
+    const draft=await page.getByRole("textbox",{name:"Your question"}).inputValue();
+    assert.match(draft,/weekly performance report for NEET/);
+    assert.match(draft,/0\/[123]/);
+    console.log("Weekly draft passed",width);
+    if(width===375){
+      const session=await page.context().newCDPSession(page);
+      const manifest=await session.send("Page.getAppManifest");
+      assert.deepEqual(manifest.errors.filter(e=>e.critical),[]);
+      const app=JSON.parse(manifest.data);
+      assert.equal(app.display,"standalone");
+      for(const size of [192,512]){
+        const icon=app.icons.find(i=>i.sizes===size+"x"+size);
+        const bytes=await (await page.request.get(origin+icon.src)).body();
+        assert.equal(bytes.readUInt32BE(16),size);
+        assert.equal(bytes.readUInt32BE(20),size);
+      }
+      const {installabilityErrors}=await session.send("Page.getInstallabilityErrors");
+      console.log("Installability",JSON.stringify(installabilityErrors));
+      assert.deepEqual(installabilityErrors,[]);
+      await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+      await page.context().setOffline(true);
+      try {
+        await page.goto(origin+"/planner",{waitUntil:"domcontentloaded"});
+        await page.getByText(/Reconnect to open/).waitFor();
+      } finally { await page.context().setOffline(false); }
+      await page.getByRole("link",{name:"Try again"}).click();
+      await page.getByRole("heading",{level:1}).first().waitFor();
+      assert.equal(await page.getByText(/Reconnect to open/).count(),0);
+      console.log("Offline recovery passed");
+    }
     console.log("Preparation profiles passed", width);
     assert.deepEqual(errors, []);
     console.log("Smoke passed at " + width + "px");
