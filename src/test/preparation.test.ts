@@ -9,6 +9,7 @@ const missed: QuizAttempt = { id:"m1", subjectId:"physics", topicId:"forces", di
   correct:1,total:5,takenAt:"2026-12-10T10:00:00Z",isDemo:false };
 
 it("keeps school subjects open and restricts exam defaults",()=>{
+  expect(subjectsFor("mht-cet").map(s=>s.id)).toEqual(["maths","physics","chemistry","biology"]);
   expect(subjectsFor("cbse")).toHaveLength(6);
   expect(subjectsFor("jee").map(s=>s.id)).toEqual(["maths","physics","chemistry"]);
   expect(subjectsFor("jee-advanced")).toEqual(subjectsFor("jee"));

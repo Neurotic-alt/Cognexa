@@ -23,6 +23,13 @@ try {
       assert.equal(response?.ok(), true, path);
       console.log("Guest visit", width, path);
     };
+    const capture = async name => {
+      if (width !== 1366) return;
+      await page.evaluate(()=>document.fonts.ready);
+      await page.waitForTimeout(700);
+      const data=(await page.screenshot({type:"jpeg", quality:87, animations:"disabled"})).toString("base64");
+      for(let i=0;i<data.length;i+=3500) console.log("GALLERY_"+name+"_"+i+"_"+data.slice(i,i+3500));
+    };
     await visit("/");
     await button("Continue as Guest").click();
     await button("Skip").click();
@@ -93,8 +100,10 @@ try {
     await button("Biology").waitFor();
     assert.equal(await button("Mathematics").count(),0);
     await checkWidth("NEET quiz");
+    await capture("quiz");
     await visit("/settings");
     await button("JEE Advanced").click();
+    await capture("setup");
     await button("Save settings").click();
     await visit("/quiz");
     await button("Mathematics").waitFor();
@@ -114,11 +123,23 @@ try {
       await visit("/");
       await page.getByRole("link",{name:name==="SAT"?"Reading and Writing":"Science (optional)",exact:true}).waitFor();
       await checkWidth(name);
+      if(name==="ACT") await capture(name);
     }
     await page.locator('select[aria-label="Switch profile"]').selectOption("neet");
     await page.getByText(/NEET · Class 11/).first().waitFor();
     await visit("/");
     await page.getByText(/NEET · Class 11/).first().waitFor();
+    await visit("/quiz");
+    const chooseExam=async name=>{
+      await page.getByRole("combobox",{name:"Exam / Curriculum"}).click();
+      await page.getByRole("option",{name,exact:true}).press("Enter");
+    };
+    await chooseExam("SAT");
+    await button("English").waitFor();
+    await chooseExam("MHT-CET");
+    await button("Biology").waitFor();
+    assert.equal(await button("English").count(),0);
+    assert.equal(await page.getByRole("combobox",{name:"Subject",exact:true}).innerText(),"Mathematics");
     await page.clock.install();
     await visit("/quiz");
     await page.getByLabel("Timed mock test").check();
