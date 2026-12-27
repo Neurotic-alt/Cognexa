@@ -82,6 +82,6 @@ export function StudyPulse({settings,today,rows,tasks,exams}:{settings:StudentSe
         <Link className="underline" to="/planner">Open planner</Link>
       </div><p role="status">{message}</p>
     </details>
-    <div className="border-t pt-3">{report?<Link className="font-medium underline" to="/companion" search={{weekly:"yes"}}>Review weekly AI report draft →</Link>:<span className="text-sm">Complete a task or a subject quiz this week to unlock your weekly report.</span>}</div>
+    <div className="border-t pt-3">{report?<Link className="font-medium underline" to="/companion" search={{weekly:"yes"}}>Review weekly study totals →</Link>:<span className="text-sm">Complete a task or a subject quiz this week to unlock your weekly report.</span>}</div>
   </section>;
 }

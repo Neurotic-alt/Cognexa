@@ -114,7 +114,7 @@ function Dashboard() {
         actions={
           <Button variant="hero" asChild>
             <Link to="/companion">
-              <Bot /> Ask the AI Companion
+              <Bot /> Search study library
             </Link>
           </Button>
         }

@@ -46,6 +46,7 @@ export function Campus({settings,today}:{settings:StudentSettings;today:Date}){
     </section>
     {course && <>
       <div className="flex flex-wrap gap-2">{[...new Set(courses)].map(c=><button key={c} className="max-w-full rounded-xl border px-4 py-2 aria-pressed:bg-primary aria-pressed:text-primary-foreground" aria-pressed={course===c} onClick={()=>{choose(c);reveal(false);showLater(false)}}>{c} · {cards.filter(k=>k.course===c&&k.due<=day).length} due</button>)}</div>
+      {new Set(active.map(c=>c.answer)).size>=2 && <Link className="inline-block rounded-xl bg-primary px-4 py-3 text-primary-foreground" to="/quiz">Quiz from your cards</Link>}
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="surface-card min-w-0 space-y-4 p-5">
           <p className="text-sm text-muted-foreground">{course} · {active.length} cards · {due.length} due</p>
@@ -65,7 +66,7 @@ export function Campus({settings,today}:{settings:StudentSettings;today:Date}){
           <label className="block">Question<input className={input} maxLength={300} required value={question} onChange={e=>ask(e.target.value)}/></label>
           <label className="block">Answer<textarea className={input} maxLength={1500} required value={answer} onChange={e=>respond(e.target.value)}/></label>
           <Button type="submit" disabled={!question.trim()||!answer.trim()||cards.length>=300}>Save card</Button>
-          <p className="text-xs text-muted-foreground">{cards.length}/300 cards · Correct recalls extend the next interval from 2 to 30 days.</p>
+          <p className="text-xs text-muted-foreground">{cards.length}/300 cards · Save two distinct answers to unlock a quiz. Correct recalls extend the next interval from 2 to 30 days.</p>
         </form>
       </div>
     </>}

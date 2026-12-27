@@ -1,3 +1,4 @@
+import {localLookup} from "@/lib/local-study";
 import {externalAIAllowed,localNotice} from "@/lib/study-privacy";
 import {ReportAI} from "@/components/app/ReportAI";
 import { weeklyPrompt } from "@/lib/revision-plan";
@@ -157,7 +158,17 @@ function CompanionPage() {
   };
 
   const send = async (text: string, sendMode: CompanionMode = mode, given?: SendTarget) => {
-    if(!externalAIAllowed()){toast.info(localNotice);return;}
+    if(!externalAIAllowed()){
+      if(selectedMaterials.length){toast.info("File analysis is paused. Deselect files to search your study library.");return;}
+      const query=text.trim();
+      if(!query)return;
+      const matches=localLookup(query,settingsStore.get().preparation?.cards??[]);
+      const now=new Date().toISOString();
+      const response=matches.map(m=>m.source+" · "+m.topic+"\n"+m.prompt+(sendMode==="practice"?"":"\n"+m.detail)).join("\n\n") || "No matching cards or examples. Try a topic such as algebra, or save your own recall cards in a University or Single subject profile.";
+      const first=newId("m"),second=newId("m");
+      setMessages(history=>[...history,{id:first,createdAt:now,role:"student",text:query},{id:second,createdAt:now,role:"companion",text:response,library:true}]);
+      setInput("");return;
+    }
     const trimmed = text.trim();
     if (uploadBusy || pendingRef.current || (!trimmed && sendMode !== "practice" && !selectedMaterials.length)) return;
     const target = given ?? currentTarget();
@@ -279,7 +290,7 @@ function CompanionPage() {
   return (
     <>
       <PageHeader
-        title="AI Study Companion"
+        title="Study Companion"
         description="Choose a subject and a mode, then ask your question."
         actions={
           messages.length > 0 && (
@@ -296,7 +307,7 @@ function CompanionPage() {
       >
         <Info className="mt-0.5 size-4 shrink-0 text-primary-glow" />
         <p className="text-muted-foreground">
-          <span className="font-medium text-foreground">Study history</span> · {localNotice}
+          <span className="font-medium text-foreground">Study library</span> · Search your saved cards and sample explanations. Saved searches follow your chat history settings. {localNotice}
         </p>
       </div>
 
@@ -435,7 +446,7 @@ function CompanionPage() {
                   <button
                     key={a.mode}
                     type="button"
-                    disabled={!externalAIAllowed() || pending || uploadBusy || (!quickTarget && a.mode !== "practice")}
+                    disabled={pending || uploadBusy || (!quickTarget && a.mode !== "practice")}
                     onClick={() => void send(quickTarget, a.mode)}
                     className="inline-flex items-center gap-1.5 rounded-full border bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -466,7 +477,7 @@ function CompanionPage() {
                 }}
                 rows={1}
                 placeholder={
-                  selectedMaterials.length ? "Ask about this page or your selected notes…" : mode === "practice"
+                  !externalAIAllowed() ? "Search your cards and sample questions…" : selectedMaterials.length ? "Ask about this page or your selected notes…" : mode === "practice"
                     ? "Name a topic to be tested on, or just press send…"
                     : "Type or paste what you're studying…"
                 }
@@ -478,7 +489,7 @@ function CompanionPage() {
                 variant="hero"
                 size="icon"
                 className="size-11 shrink-0"
-                disabled={!externalAIAllowed() || pending || uploadBusy || (!input.trim() && mode !== "practice" && !selectedMaterials.length)}
+                disabled={pending || uploadBusy || (!input.trim() && mode !== "practice" && !selectedMaterials.length)}
                 aria-label="Send"
               >
                 <Send />
@@ -518,7 +529,7 @@ function Message({
       </span>
       <div className="min-w-0 max-w-[90%] rounded-2xl rounded-tl-md bg-surface px-4 py-3">
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          {message.isDemo ? (
+          {message.library ? <span className="font-medium">Library results</span> : message.isDemo ? (
             <DemoBadge label="Sample response" />
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary-glow">
@@ -543,7 +554,7 @@ function Message({
             again in a moment.
           </p>
         )}
-        <RichText text={message.text} />
+        {message.library?<p className="whitespace-pre-wrap break-words">{message.text}</p>:<RichText text={message.text} />}
         <button type="button" className="mt-2 rounded-lg border px-3 py-2 text-xs hover:bg-card"
           onClick={async () => {
             try {
@@ -553,7 +564,7 @@ function Message({
               toast.error("Select the answer and copy it manually.");
             }
           }}>Copy answer</button>
-        {!message.isDemo && <ReportAI source="Companion" content={[message.text,message.practice?.prompt].filter(Boolean).join(" ")}/>} 
+        {!message.library && !message.isDemo && <ReportAI source="Companion" content={[message.text,message.practice?.prompt].filter(Boolean).join(" ")}/>} 
         {message.practice && <PracticeCard question={message.practice} />}
         {practice && (
           <Link
