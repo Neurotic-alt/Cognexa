@@ -2,7 +2,20 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
 
-const origin = "http://127.0.0.1:4173";
+import { createServer, request } from "node:http";
+let offline = false;
+const proxy=createServer((req,res)=>{
+  if(offline){req.socket.destroy();return;}
+  const forward=request({hostname:"127.0.0.1",port:4173,path:req.url,method:req.method,headers:req.headers},reply=>{
+    res.writeHead(reply.statusCode,reply.headers);
+    reply.pipe(res);
+  });
+  forward.on("error",()=>res.destroy());
+  req.pipe(forward);
+});
+await new Promise(resolve=>proxy.listen(0,"127.0.0.1",resolve));
+proxy.unref();
+const origin = "http://127.0.0.1:"+proxy.address().port;
   for (const width of [375, 1366]) {
     const context = await chromium.launchPersistentContext("",{channel:"chrome",headless:true, isMobile:width===375, hasTouch:width===375, viewport: { width, height: 820 }, reducedMotion: "reduce" });
     const page=await context.newPage();
@@ -162,13 +175,11 @@ const origin = "http://127.0.0.1:4173";
       await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
       // Force a network failure inside the worker even if Chrome has a cached planner page.
       const routeURL=origin+"/planner?offline-test=1";
-      const failWorker=route=>route.request().serviceWorker()
-        ? route.abort("internetdisconnected") : route.continue();
-      await context.route(routeURL,failWorker);
+      offline=true;
       try {
         await page.goto(routeURL,{waitUntil:"domcontentloaded"});
         await page.getByText(/Reconnect to open/).waitFor();
-      } finally { await context.unroute(routeURL,failWorker); }
+      } finally { offline=false; }
       await page.getByRole("link",{name:"Try again"}).click();
       await page.getByText(/Reconnect to open/).waitFor({state:"hidden"});
       await page.getByRole("heading",{level:1}).first().waitFor();
