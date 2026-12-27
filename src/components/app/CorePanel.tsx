@@ -17,6 +17,11 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
     worker.current=null;
     status(message);
   }
+  useEffect(()=>{
+    if(!busy)return;
+    const timer=setTimeout(()=>stop("Timed out. Try again or use Core without Qwen."),state==="Thinking"?120000:240000);
+    return ()=>clearTimeout(timer);
+  },[state,busy]);
   function start(){
     const fail=()=>stop("Unavailable here. Core still works.");
     try{
@@ -58,7 +63,8 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
     {result.text&&<div aria-live="polite" className="rounded-xl bg-muted p-3 [overflow-wrap:anywhere]"><strong>{result.source}</strong><p className="mt-2 whitespace-pre-wrap">{result.text}</p>
       {result.source.startsWith("Qwen")&&<ReportAI source="Companion" content={result.text}/>}</div>}
     <details><summary className="cursor-pointer font-medium underline">Enable Qwen on this device</summary>
-      <p className="my-3">Optional Qwen2.5 0.5B download (~800 MB plus runtime) from Hugging Face and jsDelivr. Use Wi-Fi and a device with spare memory. Your browser may cache the files. Answers run locally and can be wrong. Leaving this page unloads the model.</p>
+      <p className="my-3">Optional Qwen2.5 0.5B download (~490 MB plus runtime) from Hugging Face and jsDelivr. Use Wi-Fi and a device with spare memory. Your browser may cache the files. Answers run locally and can be wrong. Leaving this page unloads the model.</p>
+      <p className="mb-3 text-muted-foreground">Low on memory? Leave Qwen off and use Run Core for maths and card search without a model download.</p>
       {!worker.current&&<Button variant="outline" onClick={start}>Download and start Qwen</Button>}
     </details>
   </section>

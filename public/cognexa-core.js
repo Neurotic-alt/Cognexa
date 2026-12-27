@@ -13,7 +13,7 @@ self.onmessage=async ({data})=>{
       env.backends.onnx.wasm.proxy=false;
       let progress=-1;
       generator=await pipeline("text-generation",MODEL,{
-        device:"wasm",dtype:"q4",
+        device:"wasm",dtype:"q4f16",
         progress_callback:p=>{
           if(p.status==="progress" && p.file?.endsWith(".onnx")){
             const percent=Math.floor(p.progress);
@@ -25,8 +25,8 @@ self.onmessage=async ({data})=>{
     }else if(data.type==="ask" && generator){
       const response=await generator([
         {role:"system",content:"You are a helpful tutor. Be accurate, clear and concise. Do not provide harmful instructions."},
-        {role:"user",content:String(data.prompt).slice(0,2500)}
-      ],{max_new_tokens:160,do_sample:false,return_full_text:false});
+        {role:"user",content:String(data.prompt).slice(0,1800)}
+      ],{max_new_tokens:120,do_sample:false,return_full_text:false});
       const output=response[0]?.generated_text;
       const text=(typeof output==="string"?output:output?.at(-1)?.content)?.trim();
       if(!text)throw new Error("Empty local answer");

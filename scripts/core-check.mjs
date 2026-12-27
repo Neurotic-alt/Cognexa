@@ -37,6 +37,6 @@ try{
   await page.evaluate(()=>window.worker.postMessage({type:"ask",prompt:"What is 2 + 2? Respond with just the number."}));
   const answer=await answerPromise;
   assert.match(answer[1],/light|sun/i);
-  assert.match(answer[0],/\b4\b|four/i);
+  assert.match(answer[0].trim(),/^(4|four)[.!]?$/i);
   console.log("Offline answer",answer.slice(0,120));
 }finally{await browser.close();server.close()}
