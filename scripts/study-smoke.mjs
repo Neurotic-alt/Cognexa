@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+
 const origin = "http://127.0.0.1:4173";
-try {
   for (const width of [375, 1366]) {
-    const page = await browser.newPage({ viewport: { width, height: 820 }, reducedMotion: "reduce" });
+    const context = await chromium.launchPersistentContext("",{channel:"chrome",headless:true, isMobile:width===375, hasTouch:width===375, viewport: { width, height: 820 }, reducedMotion: "reduce" });
+    const page=await context.newPage();
     page.setDefaultTimeout(30000);
     page.on("pageerror", e => console.error("Browser error", e.message));
     page.on("console", msg => { if (msg.type() === "error") console.error("Console", msg.text().slice(0, 250)); });
@@ -169,6 +169,13 @@ try {
       await page.getByRole("heading",{level:1}).first().waitFor();
       assert.equal(await page.getByText(/Reconnect to open/).count(),0);
       console.log("Offline recovery passed");
+      await page.waitForLoadState("domcontentloaded");
+      const manifestId=origin+"/";
+      try {
+        await session.send("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
+        console.log("Temporary Chrome install passed");
+        await session.send("PWA.uninstall",{manifestId});
+      } catch (err) { console.log("Install probe:",err.message); }
     }
     console.log("Preparation profiles passed", width);
     assert.deepEqual(errors, []);
@@ -177,8 +184,5 @@ try {
       console.error("Guest test failed", width, page.url(), (await page.locator("body").innerText({timeout:3000})).slice(0,1400));
       throw error;
     }
-    await page.close();
+    finally { await context.close(); }
   }
-} finally {
-  await browser.close();
-}
