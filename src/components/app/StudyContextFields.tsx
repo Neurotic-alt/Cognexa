@@ -44,9 +44,10 @@ export function useStudyChoice(init: { subject?: SubjectId | undefined; topic?: 
 
   const setChoice = (patch: Partial<StudyChoice>) => {
     const next = { ...choice, ...patch };
-    if (patch.exam && next.subject !== CUSTOM && !subjectsFor(next.exam).some(s=>s.id===next.subject)) {
+    if (patch.exam && patch.exam !== choice.exam && (next.subject === CUSTOM || !subjectsFor(next.exam).some(s=>s.id===next.subject))) {
       const first = subjectsFor(next.exam)[0]!;
       next.subject = first.id;
+      next.customSubject = "";
       next.topic = init.topicOptional ? ANY_TOPIC : first.topics[0]!.id;
       next.customTopic = "";
     }

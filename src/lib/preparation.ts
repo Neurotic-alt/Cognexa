@@ -24,7 +24,7 @@ export function target(p: Prep): ExamId {
   return isExamId(p.goal) ? p.goal : "general";
 }
 export function subjectsFor(exam?: ExamId) {
-  const ids: SubjectId[] = exam === "sat" || exam === "act" ? ["english","maths"] : exam === "neet" ? ["biology", "physics", "chemistry"] :
+  const ids: SubjectId[] = exam === "mht-cet" ? ["maths","physics","chemistry","biology"] : exam === "sat" || exam === "act" ? ["english","maths"] : exam === "neet" ? ["biology", "physics", "chemistry"] :
     exam === "jee" || exam === "jee-advanced" ? ["maths","physics","chemistry"] : [];
   return ids.length ? ids.map(id => SUBJECTS.find(s => s.id === id)!) : SUBJECTS;
 }

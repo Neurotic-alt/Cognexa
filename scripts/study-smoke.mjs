@@ -119,6 +119,17 @@ try {
     await page.getByText(/NEET · Class 11/).first().waitFor();
     await visit("/");
     await page.getByText(/NEET · Class 11/).first().waitFor();
+    await visit("/quiz");
+    const chooseExam=async name=>{
+      await page.getByRole("combobox",{name:"Exam / Curriculum"}).click();
+      await page.getByRole("option",{name,exact:true}).press("Enter");
+    };
+    await chooseExam("SAT");
+    await button("English").waitFor();
+    await chooseExam("MHT-CET");
+    await button("Biology").waitFor();
+    assert.equal(await button("English").count(),0);
+    assert.equal(await page.getByRole("combobox",{name:"Subject",exact:true}).innerText(),"Mathematics");
     await page.clock.install();
     await visit("/quiz");
     await page.getByLabel("Timed mock test").check();
