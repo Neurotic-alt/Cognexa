@@ -16,7 +16,7 @@ export function initialPlan(s: StudentSettings): StudentSettings {
   const level = s.yearGroup.replace(/^Year /,"Class ");
   const yearGroup = levels.includes(level) ? level : "Class 10";
   const exam = examFromLabel(s.curriculum);
-  const goal = (exam === "jee" || exam === "neet" || exam === "jee-advanced" || exam === "cuet") && eligible(exam, yearGroup) ? exam : "school";
+  const goal = (exam === "jee" || exam === "neet" || exam === "jee-advanced" || exam === "cuet" || exam === "sat" || exam === "act") && eligible(exam, yearGroup) ? exam : "school";
   return { ...s, yearGroup, preparation: { goal, board: boards.includes(s.curriculum) ? s.curriculum : "Other", includeBoards:false, examDate:"" } };
 }
 

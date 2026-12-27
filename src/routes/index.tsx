@@ -1,5 +1,6 @@
 import { StudyPlan } from "@/components/app/Preparation";
-import { subjectsFor, target } from "@/lib/preparation";
+import { getExam as profileExam } from "@/lib/study-context";
+import { relevant, subjectsFor, target } from "@/lib/preparation";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
 import {
@@ -83,7 +84,9 @@ function Dashboard() {
   const todaysTasks = tasks ? tasksOn(tasks, todayKey) : [];
   const nextExam = today && exams ? upcomingExams(exams.filter(e => !e.id.startsWith("demo_")), today)[0] : undefined;
   const custom = useStore(customQuizAttemptsStore);
-  const rows = attempts && custom ? ownQuizRows(attempts, custom) : [];
+  const activeExam = settings?.preparation ? profileExam(target(settings.preparation)).label : undefined;
+  const rows = attempts && custom ? ownQuizRows(relevant(attempts,settings?.preparation),
+    custom.filter(a=>!activeExam || !a.exam || a.exam===activeExam)) : [];
   const accuracy = quizOverview(rows).accuracy;
   const subjects = subjectAccuracy(rows);
   const streak = today ? quizStreak(rows.filter(r => r.correct + r.wrong > 0).map(r => r.takenAt), today) : 0;

@@ -115,7 +115,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
   return (
     <form onSubmit={save} className="max-w-3xl space-y-4 pb-24">
       <Section icon={<User />} title="Preparation plan">
-        {form.preparation ? <PlanFields profiles={!!settings.preparation} value={form} change={setForm}/> :
+        {form.preparation ? <PlanFields profiles={!!initial.preparation} value={form} change={setForm}/> :
           <Button type="button" variant="outline" onClick={()=>setForm(initialPlan(form))}>Set up study plan</Button>}
       </Section>
       <Section icon={<User />} title="Student profile">
