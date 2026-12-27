@@ -278,18 +278,6 @@ function QuizStudio() {
     void runAi("surprise", topics, SURPRISE_QUESTION_COUNT);
   };
 
-  // "Surprise me" from the dashboard starts straight away.
-  const handledSearch = useRef(false);
-  useEffect(() => {
-    if (handledSearch.current) return;
-    handledSearch.current = true;
-    if (search.surprise) {
-      surprise();
-      void navigate({ search: {}, replace: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const states = questions.map(q => questionState(answers[q.id], !!checked[q.id], q.answerIndex, phase === "results"));
   const open = states.filter(state => state === "Open").length;
   const review = (i: number) => states[i] === "Skipped" || states[i] === "Incorrect";
@@ -358,6 +346,10 @@ function QuizStudio() {
             <CardTitle>Set up your quiz</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
+            {search.surprise && <Button variant="hero" disabled={!!loading} onClick={()=>{
+              void navigate({ search: {}, replace: true });
+              surprise();
+            }}>Generate 5 surprise questions</Button>}
             <section className="space-y-2 rounded-xl border p-4">
               <label className="flex items-center gap-2 font-medium"><input type="checkbox" disabled={!!loading} checked={timed} onChange={e=>setTimed(e.target.checked)}/>Timed mock test</label>
               {timed && <>

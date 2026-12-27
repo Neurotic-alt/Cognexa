@@ -38,7 +38,7 @@ Sign in for live AI and progress sync. Guest progress stays in the current brows
 
 ## Plan, practise and review
 
-- Set an exam date, expand **Chapter checklist** and tick off completed topics. The starter lists are editable by completion status and do not cover every official syllabus. Preview up to seven days of revision before adding sessions to your planner.
+- Set an exam date, expand **Chapter checklist** and tick off completed topics. Add any chapters missing from the starter list. Preview up to seven days of revision before adding sessions to your planner.
 - Enable **Timed mock test** in Quiz Studio for an adjustable countdown and automatic submission. These are short practice sets with suggested pacing.
 - In Companion, choose **Prepare weekly report** to review the last seven days of totals. Send the draft for AI feedback. Live AI requires sign-in.
 - In a supported browser, use **Install app** or **Add to Home Screen**. Launching the app requires a connection. Offline navigation shows a retry screen. The service worker does not cache private study data.

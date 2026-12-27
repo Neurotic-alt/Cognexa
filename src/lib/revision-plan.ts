@@ -19,8 +19,10 @@ export function chapters(s:StudentSettings): Chapter[] {
     chemistry:["Mole concept","Atomic structure","Chemical bonding","Equilibrium","Thermodynamics","Organic chemistry","Coordination compounds","Electrochemistry"],
     biology:["Cell biology","Plant physiology","Human physiology","Genetics","Evolution","Reproduction","Biotechnology","Ecology"]
   } : {};
-  return subjectsFor(target(p)).flatMap(subject=>
+  const base=subjectsFor(target(p)).flatMap(subject=>
     (sections[subject.id] ?? subject.topics.map(t=>t.name)).map(name=>({name,subjectId:subject.id,id:subject.id+"/"+name})));
+  const extra = s.extraChapters?.[p.goal] ?? [];
+  return [...base,...extra.map(t=>({...t,id:t.subjectId+"/"+t.name}))];
 }
 
 export function revisionPlan(s:StudentSettings, today:Date, tasks:StudyTask[], attempts:QuizAttempt[]): StudyTask[] {
@@ -39,7 +41,7 @@ export function revisionPlan(s:StudentSettings, today:Date, tasks:StudyTask[], a
     const id="revision-"+p.goal+"-"+date;
     const durationMin=Math.min(s.sessionLengthMin,s.dailyGoalMin-existing.reduce((n,t)=>n+t.durationMin,0));
     if(durationMin<5 || existing.some(t=>t.id===id)) continue;
-    const chapter=topics.find(t=>![...tasks,...result].some(r=>r.title==="Revise "+t.name && (!r.done || r.date>=toISODate(today))));
+    const chapter=topics.find(t=>![...tasks,...result].some(r=>r.subjectId===t.subjectId && r.title==="Revise "+t.name && (!r.done || r.date>=toISODate(today))));
     if(!chapter) break;
     result.push({id,date,subjectId:chapter.subjectId,title:"Revise "+chapter.name,durationMin,done:false});
   }
