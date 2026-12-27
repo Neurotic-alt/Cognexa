@@ -29,7 +29,10 @@ try {
     await page.getByText("Daily goal", {exact:true}).first().waitFor();
     await checkWidth("Dashboard");
     await visit("/quiz");
+    await page.getByLabel("Timed mock test").check();
     await button("5 PCM numericals").click();
+    await page.getByRole("timer").waitFor();
+    assert.equal(await button("Check answer").count(),0);
     const question = page.locator("#question-0");
     await question.getByRole("radio").first().click();
     await question.getByRole("button", {name: "Flag", exact:true}).click();
@@ -75,6 +78,9 @@ try {
     await visit("/");
     await page.getByText(/NEET · Class 11/).first().waitFor();
     await checkWidth("NEET dashboard");
+    await page.getByRole("button",{name:/Chapter checklist/}).click();
+    await page.getByLabel(/Cell biology/).first().check();
+    await checkWidth("Chapter tracker");
     await visit("/quiz");
     await button("Biology").waitFor();
     assert.equal(await button("Mathematics").count(),0);

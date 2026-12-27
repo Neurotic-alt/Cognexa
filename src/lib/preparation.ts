@@ -67,7 +67,7 @@ export function switchProfile(s: StudentSettings, goal: Prep["goal"]): StudentSe
   const remaining = saved.filter(p => p.plan.goal !== goal && p.plan.goal !== active.goal);
   const preparation = selected?.plan ?? { goal, board: active.board, examDate: "", includeBoards: false };
   return {
-    ...s, preparation, curriculum: preparation.board,
+    ...s, originalGoal:s.originalGoal ?? active.goal, preparation, curriculum: preparation.board,
     yearGroup: selected?.yearGroup ?? (eligible(goal,s.yearGroup) ? s.yearGroup : goal === "cuet" ? "Class 12" : "Class 11"),
     dailyGoalMin: selected?.dailyGoalMin ?? s.dailyGoalMin,
     sessionLengthMin: selected?.sessionLengthMin ?? s.sessionLengthMin,

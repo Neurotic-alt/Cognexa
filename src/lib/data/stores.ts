@@ -15,13 +15,13 @@ const today = () => {
   return new Date(n.getFullYear(), n.getMonth(), n.getDate());
 };
 
-export const tasksStore = createPersistentStore<StudyTask[]>("tasks", () => seedTasks(today()));
-export const examsStore = createPersistentStore<ExamDate[]>("exams", () => seedExams(today()));
-export const quizAttemptsStore = createPersistentStore<QuizAttempt[]>("quiz-attempts", () =>
+export const allTasksStore = createPersistentStore<StudyTask[]>("tasks", () => seedTasks(today()));
+export const allExamsStore = createPersistentStore<ExamDate[]>("exams", () => seedExams(today()));
+export const allQuizAttemptsStore = createPersistentStore<QuizAttempt[]>("quiz-attempts", () =>
   seedQuizAttempts(today()),
 );
 /** Quiz scores on subjects the student typed themselves. */
-export const customQuizAttemptsStore = createPersistentStore<CustomQuizAttempt[]>(
+export const allCustomQuizAttemptsStore = createPersistentStore<CustomQuizAttempt[]>(
   "custom-quiz-attempts",
   () => [],
 );
@@ -29,14 +29,71 @@ export const settingsStore = createPersistentStore<StudentSettings>("settings", 
   ...DEFAULT_SETTINGS,
 }));
 
-export const activityStore = createPersistentStore<ActivityEvent[]>("activity", () => []);
+export const allActivityStore = createPersistentStore<ActivityEvent[]>("activity", () => []);
 /** Dates (yyyy-MM-dd) on which all three daily missions were completed. */
-export const missionDaysStore = createPersistentStore<string[]>("mission-days", () => [], {
+export const allMissionDaysStore = createPersistentStore<string[]>("mission-days", () => [], {
   stringList: true,
 });
-export const chatStore = createPersistentStore<ChatMessage[]>("companion-chat", () => []);
+export const allChatStore = createPersistentStore<ChatMessage[]>("companion-chat", () => []);
 
 /** Recently asked prompts, kept per student to avoid repeated practice. */
-export const questionHistoryStore = createPersistentStore<string[]>("question-history", () => [], {
+export const allQuestionHistoryStore = createPersistentStore<string[]>("question-history", () => [], {
   stringList: true,
 });
+
+import type { PersistentStore } from "../store";
+import { getExam } from "../study-context";
+import { target } from "../preparation";
+
+// Sync always reads the complete account. UI updates replace just one profile's slice.
+function profileView<T extends object | string>(source: PersistentStore<T[]>): PersistentStore<T[]> {
+  let previous: T[] | undefined;
+  let prefs: StudentSettings | undefined;
+  let visible: T[] = [];
+  function split(rows: T[], settings: StudentSettings) {
+    const goal = settings.preparation?.goal;
+    const original = settings.originalGoal ?? goal;
+    const plans = [settings.preparation, ...(settings.examProfiles ?? []).map(p=>p.plan)];
+    const shown: T[] = [], hidden: T[] = [];
+    for (const row of rows) {
+      const meta = row as {profileKey?:string;exam?:string};
+      const marker = typeof row === "string" ? /^@profile:([a-z-]+):/.exec(row) : null;
+      const owner = marker?.[1] ?? meta.profileKey ?? (meta.exam && plans.find(p=>p && getExam(target(p)).label===meta.exam)?.goal) ?? original;
+      if (owner !== goal) hidden.push(row);
+      else shown.push(marker ? (String(row).slice(marker[0].length) as T) : row);
+    }
+    return {shown,hidden,goal};
+  }
+  return {
+    ...source,
+    get() {
+      const rows = source.get(), settings = settingsStore.get();
+      if (previous !== rows || prefs !== settings) {
+        visible = split(rows, settings).shown;
+        previous = rows;
+        prefs = settings;
+      }
+      return visible;
+    },
+    set(update) {
+      source.set(rows=>{
+        const {shown,hidden,goal} = split(rows,settingsStore.get());
+        const edited = update(shown);
+        return [...hidden,...edited.map(row=> !goal ? row : typeof row === "string"
+          ? ("@profile:"+goal+":"+row) as T : {...row,profileKey:goal})];
+      });
+    },
+    subscribe(listener) {
+      const a=source.subscribe(listener), b=settingsStore.subscribe(listener);
+      return ()=>{a();b();};
+    }
+  };
+}
+export const tasksStore = profileView(allTasksStore);
+export const examsStore = profileView(allExamsStore);
+export const quizAttemptsStore = profileView(allQuizAttemptsStore);
+export const customQuizAttemptsStore = profileView(allCustomQuizAttemptsStore);
+export const activityStore = profileView(allActivityStore);
+export const chatStore = profileView(allChatStore);
+export const missionDaysStore = profileView(allMissionDaysStore);
+export const questionHistoryStore = profileView(allQuestionHistoryStore);

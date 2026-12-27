@@ -140,6 +140,9 @@ function QuizStudio() {
   const [isSurprise, setIsSurprise] = useState(false);
   const [difficulty, setDifficulty] = useState<QuizDifficulty>("medium");
   const [count, setCount] = useState<number>(search.count ?? 10);
+  const [timed,setTimed] = useState(false);
+  const [pace,setPace] = useState(0);
+  const secondsPerQuestion = pace || (choice.exam==="jee-advanced" ? 240 : choice.exam==="jee" ? 145 : choice.exam==="neet" || choice.exam==="act" ? 60 : choice.exam==="sat" ? 85 : 90);
   const [phase, setPhase] = useState<Phase>("setup");
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, number | undefined>>({});
@@ -301,8 +304,12 @@ function QuizStudio() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [phase]);
 
-  const submit = () => {
-    if (open && !window.confirm("Submit with " + open + " unanswered? These will score zero.")) return;
+  const submitted = useRef(false);
+  useEffect(()=>{ if(phase==="taking") submitted.current=false; },[phase]);
+  const submit = (expired=false) => {
+    if (submitted.current) return;
+    if (!expired && open && !window.confirm("Submit with " + open + " unanswered? These will score zero.")) return;
+    submitted.current=true;
     setFocus("all");
     const exam = getExam(choice.exam).label;
     // Typed subjects are saved separately so built-in subject stats and revision stay accurate.
@@ -350,6 +357,18 @@ function QuizStudio() {
             <CardTitle>Set up your quiz</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
+            <section className="space-y-2 rounded-xl border p-4">
+              <label className="flex items-center gap-2 font-medium"><input type="checkbox" disabled={!!loading} checked={timed} onChange={e=>setTimed(e.target.checked)}/>Timed mock test</label>
+              {timed && <>
+                <label className="block text-sm">Pace per question
+                  <select className="mt-1 block w-full rounded-lg border bg-background p-2" disabled={!!loading} value={pace} onChange={e=>setPace(Number(e.target.value))}>
+                    <option value={0}>{getExam(choice.exam).label} practice · {secondsPerQuestion && (pace ? "suggested" : secondsPerQuestion+" seconds")}</option>
+                    {[30,60,90,120,180,240].map(n=><option key={n} value={n}>{n} seconds</option>)}
+                  </select>
+                </label>
+                <p className="text-xs text-muted-foreground">Choose a practice set or generate exam questions below. Your timer starts when questions appear. Answers are marked on submission or when time runs out. Stay on this page. Practice timings are adjustable.</p>
+              </>}
+            </section>
             {!sourcePaths.length && <section className="space-y-3 rounded-xl border bg-gradient-soft p-4">
               <div>
                 <h2 className="font-semibold">Quick practice</h2>
@@ -523,6 +542,7 @@ function QuizStudio() {
       </section>}
       {phase !== "setup" && (
         <div className="max-w-3xl space-y-4">
+          {phase === "taking" && timed && <MockClock seconds={questions.length*secondsPerQuestion} finish={()=>submit(true)}/>}
           {phase === "taking" && localLabel && <p className="text-sm text-muted-foreground">{localLabel} · Local practice · No AI used</p>}
           <section id="question-navigator" tabIndex={-1} className="surface-card p-4" aria-label="Question navigator">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -661,10 +681,10 @@ function QuizStudio() {
                     <Button
                       variant="soft"
                       size="sm"
-                      disabled={answers[q.id] === undefined}
+                      disabled={timed || answers[q.id] === undefined}
                       onClick={() => setChecked((c) => ({ ...c, [q.id]: true }))}
                     >
-                      <CheckCircle2 /> Check answer
+                      <CheckCircle2 /> {timed ? "Review after test" : "Check answer"}
                     </Button>
                   </div>
                 )}
@@ -687,7 +707,7 @@ function QuizStudio() {
                   Marking: {signed(quizMarking.correct)} right, {signed(quizMarking.wrong)} wrong
                 </span>
               </span>
-              <Button variant="hero" onClick={submit}>
+              <Button variant="hero" onClick={()=>submit()}>
                 Submit answers
               </Button>
             </div>
@@ -855,4 +875,22 @@ function Segmented({
       ))}
     </div>
   );
+}
+
+function MockClock({seconds,finish}:{seconds:number;finish:()=>void}) {
+  const [left,setLeft]=useState(seconds);
+  const latest=useRef(finish);
+  useEffect(()=>{latest.current=finish},[finish]);
+  useEffect(()=>{
+    const end=Date.now()+seconds*1000;
+    const tick=()=>{
+      const remaining=Math.max(0,Math.ceil((end-Date.now())/1000));
+      setLeft(remaining);
+      if(!remaining) latest.current();
+    };
+    const interval=window.setInterval(tick,250);
+    document.addEventListener("visibilitychange",tick);
+    return ()=>{clearInterval(interval);document.removeEventListener("visibilitychange",tick)};
+  },[seconds]);
+  return <div role="timer" className="sticky top-16 z-20 rounded-lg bg-primary px-4 py-2 text-center font-medium tabular-nums text-primary-foreground">Mock test · {Math.floor(left/60)}:{String(left%60).padStart(2,"0")} remaining</div>;
 }

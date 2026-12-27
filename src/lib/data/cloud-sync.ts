@@ -7,15 +7,15 @@ import {
   type PersistentStore,
 } from "../store";
 import {
-  questionHistoryStore,
-  activityStore,
-  chatStore,
-  customQuizAttemptsStore,
-  examsStore,
-  missionDaysStore,
-  quizAttemptsStore,
+  allQuestionHistoryStore as questionHistoryStore,
+  allActivityStore as activityStore,
+  allChatStore as chatStore,
+  allCustomQuizAttemptsStore as customQuizAttemptsStore,
+  allExamsStore as examsStore,
+  allMissionDaysStore as missionDaysStore,
+  allQuizAttemptsStore as quizAttemptsStore,
   settingsStore,
-  tasksStore,
+  allTasksStore as tasksStore,
 } from "./stores";
 
 // Keeps the browser stores in step with the signed-in student's rows in `student_data`.

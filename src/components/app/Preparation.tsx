@@ -52,7 +52,7 @@ export function PlanFields({value, change, profiles=false}: {profiles?:boolean; 
           <button type="button" key={g} aria-pressed={g===plan.goal} onClick={()=>update({goal:g})}
             className="min-h-12 rounded-xl border px-2 py-2 text-sm transition-colors hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground">{goals[g]}</button>)}
       </div>
-      {profiles && <p className="mt-2 text-xs text-muted-foreground">Save settings to keep each profile’s class, board, study goal and exam date. Your planner and full history are shared.</p>}
+      {profiles && <p className="mt-2 text-xs text-muted-foreground">Save settings to keep each profile’s class, board, study goal and exam date. Each profile has its own planner, chat and quiz history.</p>}
       <p className="mt-3 text-xs font-normal text-muted-foreground">{subjectsFor(target(plan)).map(s=>s.name).join(" · ")} · Custom subjects available</p>
     </fieldset>
     {!(["school","boards","other"].includes(plan.goal)) && value.yearGroup !== levels[5] &&

@@ -1,6 +1,6 @@
 import { initialPlan, PlanFields } from "@/components/app/Preparation";
 import { useSyncStatus, retryFailedSaves, signOutStudent } from "@/lib/data/cloud-sync";
-import { chatStore, tasksStore, examsStore, quizAttemptsStore, customQuizAttemptsStore } from "@/lib/data/stores";
+import { allChatStore, tasksStore, examsStore, quizAttemptsStore, customQuizAttemptsStore } from "@/lib/data/stores";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Compass, Globe, Lock, Save, ShieldCheck, SlidersHorizontal, Trash2, User } from "lucide-react";
@@ -103,10 +103,10 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
   const save = (e: FormEvent) => {
     e.preventDefault();
     const name = form.name.trim().slice(0, 40);
-    if (initial.saveChatHistory && !form.saveChatHistory && chatStore.get().length &&
-      !window.confirm("Turn off history and clear previously saved Companion messages?")) return;
+    if (initial.saveChatHistory && !form.saveChatHistory && allChatStore.get().length &&
+      !window.confirm("Turn off history and clear saved Companion messages across all profiles?")) return;
     settingsStore.set(() => ({ ...form, name }));
-    if (!form.saveChatHistory) chatStore.set(() => []);
+    if (!form.saveChatHistory) allChatStore.set(() => []);
     setForm({ ...form, name });
     if (hasStorageWarning()) toast.warning("Browser storage unavailable. Check your sync status.");
     else toast.success("Settings updated");

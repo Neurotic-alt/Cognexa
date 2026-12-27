@@ -8,7 +8,7 @@ Cognexa helps students decide what to practise next. Choose an exam, work throug
 
 ## Prepare for more than one exam
 
-Preparing for JEE and the SAT? Keep both plans in one account. Each profile remembers your class, board, exam date, daily study goal and session length. Switching profiles updates your subject shortcuts, recommendations and quiz defaults. Your planner and full history stay shared.
+Preparing for JEE and the SAT? Keep both plans in one account. Each profile remembers your class, board, exam date, daily study goal and session length. Switching profiles updates your subject shortcuts, recommendations and quiz defaults. Each profile has a separate planner, quiz history, chapter checklist and Companion conversation. Older unlabelled records remain with the original profile.
 
 1. **Choose your first goal.** After signing in, select your class and exam, then choose **Save my plan**. Guests can start in **Settings → Preparation plan**.
 2. **Add another exam.** Open **Settings**, choose a different exam under **Add or switch exam profile**, adjust its details and select **Save settings**.
@@ -35,6 +35,13 @@ Sign in for live AI and progress sync. Guest progress stays in the current brows
 4. Open **My Progress** to spot weak areas. Custom-topic attempts are tracked separately, and sample results stay out of your analytics.
 
 ![Quiz Studio showing the NEET subject choices](docs/screenshots/quiz.jpg)
+
+## Plan, practise and review
+
+- Set an exam date, expand **Chapter checklist** and tick off completed topics. The starter lists are editable by completion status and do not cover every official syllabus. Preview up to seven days of revision before adding sessions to your planner.
+- Enable **Timed mock test** in Quiz Studio for an adjustable countdown and automatic submission. These are short practice sets with suggested pacing.
+- In Companion, choose **Prepare weekly report** to review the last seven days of totals. Send the draft for AI feedback. Live AI requires sign-in.
+- In a supported browser, use **Install app** or **Add to Home Screen**. Launching the app requires a connection. Offline navigation shows a retry screen. The service worker does not cache private study data.
 
 ## How it works
 
