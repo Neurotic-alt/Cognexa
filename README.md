@@ -1,17 +1,40 @@
 # Cognexa
 
-[Open Cognexa](https://cognexaai.lovable.app) · [Report an issue](../../issues)
+[Open Cognexa](https://cognexaai.lovable.app/) · [Report an issue](https://github.com/Neurotic-alt/Cognexa/issues)
 
-Cognexa helps students move from a question to a practice session. Ask the AI Companion to explain a concept, turn the conversation into a quiz, and use your results to decide what to revise next.
+Cognexa helps students decide what to practise next. Choose an exam, work through a topic with the AI Companion, then take a quiz. Your dashboard uses past attempts to suggest topics that need another look.
+
+![Cognexa dashboard with the ACT profile active and shortcuts to exam sections](docs/screenshots/act.jpg)
+
+## Prepare for more than one exam
+
+Preparing for JEE and the SAT? Keep both plans in one account. Each profile remembers your class, board, exam date, daily study goal and session length. Switching profiles updates your subject shortcuts, recommendations and quiz defaults. Your planner and full history stay shared.
+
+1. **Choose your first goal.** After signing in, select your class and exam, then choose **Save my plan**. Guests can start in **Settings → Preparation plan**.
+2. **Add another exam.** Open **Settings**, choose a different exam under **Add or switch exam profile**, adjust its details and select **Save settings**.
+3. **Switch on the dashboard.** Use **Switch profile** to return to a saved exam. You can keep one profile per goal.
+
+![Preparation plan in Settings with Class 11 and JEE Advanced selected](docs/screenshots/setup.jpg)
+
+| Goal | What to practise |
+| --- | --- |
+| School and board exams | All built-in subjects, including English and History, plus custom topics |
+| JEE Main and JEE Advanced | Mathematics, Physics and Chemistry, with separate practice levels |
+| NEET | Biology, Physics and Chemistry |
+| CUET | Domain subjects and custom topics |
+| SAT | Reading and Writing, Math |
+| ACT | English, Math, Reading, optional Science and Writing |
 
 ## Try a study session
 
-Sign in for live AI and progress sync. You can also explore in guest mode, where progress stays in the current browser.
+Sign in for live AI and progress sync. Guest progress stays in the current browser. The screenshots use a guest session with sample data.
 
-1. **Ask the Companion** — “Why is vertical velocity zero at the highest point of a projectile while acceleration is still downward?”
-2. **Choose Practice this topic** to open Quiz Studio with the topic filled in. Check the topic and choose a question count.
-3. **Take the quiz** and review correct, incorrect and skipped answers. Marks follow the selected exam’s scoring rules.
-4. **Open My Progress** to spot weak areas in built-in subjects. Custom-topic attempts are tracked separately, and sample results stay out of your analytics.
+1. **Ask the Companion** why vertical velocity is zero at the highest point of a projectile while acceleration is still downward.
+2. Choose **Practice this topic** to open Quiz Studio. Check the topic and question count.
+3. **Take the quiz** and review correct, incorrect and skipped answers. Practice marks are not official exam scores.
+4. Open **My Progress** to spot weak areas. Custom-topic attempts are tracked separately, and sample results stay out of your analytics.
+
+![Quiz Studio showing the NEET subject choices](docs/screenshots/quiz.jpg)
 
 ## How it works
 
@@ -43,6 +66,7 @@ npm run build
 
 ## Code guide
 
+- [Exam profile logic](src/lib/preparation.ts) handles profile switching, subject choices and revision recommendations.
 - [Study context](src/lib/study-context.ts) defines subjects, topics and exam marking rules.
 - [Practice topic detection](src/lib/practice-topic.ts) connects Companion conversations to Quiz Studio.
 - [Analytics](src/lib/analytics.ts) calculates progress from real attempts.
