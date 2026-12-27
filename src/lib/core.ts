@@ -12,12 +12,27 @@ function combine(a:Ratio,op:string,b:Ratio){
   return fraction(a.n*b.d+(op==="+"?1n:-1n)*b.n*a.d,a.d*b.d);
 }
 function evaluateExpression(s:string):Ratio{
-  if(s.length>160||/[^\d\s.+*/()-]/.test(s))throw Error();
+  if(s.length>160||/[^\d\s.+*/^()-]/.test(s))throw Error();
   const t=s.match(/\d+(?:\.\d+)?|[^\s]/g)??[];
   let i=0;
   function atom():Ratio{
+    if(t[i]==="-"){i++;const a=atom();return fraction(-a.n,a.d)}
+    const base=primary();
+    if(t[i]!=="^")return base;
+    i++;
+    const negative=t[i]==="-";
+    if(negative)i++;
     const token=t[i++];
-    if(token==="-"){const a=atom();return fraction(-a.n,a.d)}
+    if(!token||!/^\d+$/.test(token)||Number(token)>100)throw Error();
+    const exp=BigInt(token);
+    if(!base.n&&!exp)throw new RangeError("0^0 is indeterminate here.");
+    if((String(base.n).length+String(base.d).length)*Number(exp)>512)throw Error();
+    const n=base.n**exp,d=base.d**exp;
+    return negative?fraction(d,n):fraction(n,d);
+  }
+  function primary():Ratio{
+    const token=t[i++];
+
     if(token==="("){
       const a=sum();
       if(t[i++]!==")")throw Error();
@@ -43,7 +58,7 @@ function evaluateExpression(s:string):Ratio{
 function display(a:Ratio){
   return a.d===1n?String(a.n):a.n+"/"+a.d;
 }
-const normalize=(s:string)=>s.trim().replace(/[×÷−]/g,c=>c==="×"?"*":c==="÷"?"/":"-");
+const normalize=(s:string)=>s.trim().replace(/²/g,"^2").replace(/³/g,"^3").replace(/[×÷−]/g,c=>c==="×"?"*":c==="÷"?"/":"-");
 function check(s:string){
   const parts=normalize(s).split("=");
   if(parts.length!==2||s.length>160)return undefined;
@@ -75,7 +90,9 @@ export function solve(input:string){
       if(back.n!==c.n||back.d!==c.d)return "Could not confirm the solution.";
       return "Subtract ("+display(b)+") from both sides.\nDivide by "+display(a)+".\nx = "+display(x)+"\nSubstitution check passed. Both sides equal "+display(c)+".";
     }
-    if(!/\d/.test(s)||!/[+*/=()-]/.test(s))return undefined;
+    const extra=advanced(s);
+    if(extra)return extra;
+    if(!/\d/.test(s)||!/[+*/^=()-]/.test(s))return undefined;
     const c=check(s);
     if(c)return (c.ok?"Correct.":"Mismatch.")+" The left side equals "+c.expected+".";
     return "Result: "+display(evaluateExpression(s.replace(/=$/,"")));
@@ -97,4 +114,88 @@ export const formulas=[
 export function reference(q:string){
   const topic=q.toLowerCase().replace(/’/g,"'").trim();
   return formulas.find(([title])=>topic.includes(title.toLowerCase()));
+}
+// Expanded polynomials with integer coefficients. Index 0 is the constant, 13 is y.
+function terms(input:string,system=false){
+  if(/\d\s+\d/.test(input))throw Error();
+  let rest=input.replace(/\s/g,"");
+  if(!rest)throw Error();
+  const values=Array<bigint>(14).fill(0n);
+  if(!/^[+-]/.test(rest))rest="+"+rest;
+  while(rest){
+    const m=/^([+-])(?:(?:(\d+)\*?)?([xy])(?:\^(\d+))?|(\d+))/.exec(rest);
+    if(!m)throw Error();
+    const k=m[3]?Number(m[4]??1):0;
+    if(k>(system?1:12)||(m[3]==="y"&&(!system||k!==1)))throw Error();
+    const index=m[3]==="y"?13:k;
+    values[index]=values[index]!+(m[1]==="-"?-1n:1n)*BigInt(m[2]??m[5]??1);
+    rest=rest.slice(m[0].length);
+  }
+  return values;
+}
+function equation(input:string,system=false){
+  const sides=input.split("=");
+  if(sides.length!==2)throw Error();
+  const rhs=terms(sides[1]!,system);
+  const row=terms(sides[0]!,system).map((v,i)=>v-rhs[i]!);
+  if(row.slice(3,13).some(Boolean))throw Error();
+  return {a:row[1]!,b:row[13]!,c:-row[0]!,q:row[2]!};
+}
+function simultaneous(lines:string[]){
+  const u=equation(lines[0]!,true),v=equation(lines[1]!,true);
+  const d=u.a*v.b-u.b*v.a,dx=u.c*v.b-u.b*v.c,dy=u.a*v.c-u.c*v.a;
+  if(!d)return dx||dy||[u,v].some(r=>!r.a&&!r.b&&r.c)?"No solution.":"Infinitely many solutions.";
+  const x=fraction(dx,d),y=fraction(dy,d);
+  if(![u,v].every(r=>r.a*x.n*y.d+r.b*y.n*x.d===r.c*x.d*y.d))throw Error();
+  return "Elimination gives "+d+"x = "+dx+" and "+d+"y = "+dy+".\nx = "+display(x)+", y = "+display(y)+"\nChecked in both equations.";
+}
+function roots(input:string){
+  const {q:a,a:b,c:rhs}=equation(input);
+  if(!a)return b?"x = "+display(fraction(rhs,b)):rhs?"No solution.":"All real values of x work.";
+  const d=b*b+4n*a*rhs,abs=d<0n?-d:d;
+  let r=abs;
+  while(r*r>abs)r=(r+abs/r)/2n;
+  const steps="Discriminant b² − 4ac = "+d+".\nUse x = (−b ± √D)/(2a).\n";
+  const base=display(fraction(-b,2n*a));
+  if(!d)return steps+"Repeated root x = "+base;
+  if(d<0n||r*r!==abs){
+    const den=2n*(a<0n?-a:a);
+    const offset=r*r===abs?display(fraction(r,den)):"√("+abs+")/"+den;
+    return steps+(d<0n?"Complex roots":"Real roots")+": x = "+base+" ± "+offset+(d<0n?" i":"");
+  }
+  const answers=[fraction(-b-r,2n*a),fraction(-b+r,2n*a)];
+  if(!answers.every(x=>a*x.n*x.n+b*x.n*x.d===rhs*x.d*x.d))throw Error();
+  return steps+"x = "+answers.map(display).join(" or x = ")+"\nBoth roots checked by substitution.";
+}
+function calculus(input:string,integrate:boolean){
+  const bounds=input.match(/\s+from\s+(-?\d+)\s+to\s+(-?\d+)$/);
+  if(bounds&&!integrate)throw Error();
+  const p=terms(integrate?input.slice(0,bounds?.index).replace(/\s*dx$/,""):input);
+  const out:string[]=[];
+  let total=fraction(0n);
+  for(let i=12;i>=0;i--){
+    const k=i+(integrate?1:-1);
+    if(!p[i]||k<0)continue;
+    const a=integrate?fraction(p[i]!,BigInt(k)):fraction(p[i]!*BigInt(i));
+    if(bounds){
+      const diff=BigInt(bounds[2]!)**BigInt(k)-BigInt(bounds[1]!)**BigInt(k);
+      total=combine(total,"+",fraction(a.n*diff,a.d));
+    }
+    const magnitude=display(fraction(a.n<0n?-a.n:a.n,a.d));
+    const sign=a.n<0n?(out.length?" − ":"-"):(out.length?" + ":"");
+    out.push(sign+(k&&magnitude==="1"?"":magnitude)+(k?"x"+(k===1?"":"^"+k):""));
+  }
+  const result=out.join("")||"0";
+  if(!integrate)return "Multiply each coefficient by its exponent and lower the exponent by one.\nf′(x) = "+result;
+  const anti="Raise each exponent by one and divide by the new exponent.\nF(x) = "+result;
+  return bounds?anti+"\nF("+bounds[2]+") − F("+bounds[1]+") = "+display(total):anti+" + C";
+}
+function advanced(s:string){
+  const expr=s;
+  const cmd=expr.match(/^(differentiate|derivative of|d\/dx|integrate|integral of)\s+(.+)$/);
+  if(cmd)return calculus(cmd[2]!,cmd[1]!.startsWith("int"));
+  const lines=expr.split(/\s*(?:;|,|\n| and )\s*/);
+  if(lines.length===2&&/[xy]/.test(expr))return simultaneous(lines);
+  if(expr.includes("x")&&expr.includes("="))return roots(expr);
+  return undefined;
 }
