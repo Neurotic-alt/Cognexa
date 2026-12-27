@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.cognexaai.study.google",
+      "sha256_cert_fingerprints": [
+        "7A:EB:6C:77:2B:5B:59:3B:46:D0:F8:BB:69:E4:26:E7:09:DF:98:C7:70:A2:48:D7:13:F1:8B:04:55:3E:36:8F"
+      ]
+    }
+  }
+]
