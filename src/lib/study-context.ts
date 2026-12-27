@@ -49,7 +49,15 @@ export const EXAMS = [
     levels: ["Class 11", "Class 12", "Dropper / Repeat year"],
     defaultLevel: "Class 12",
     focus:
-      "Target JEE Main and Advanced (Physics, Chemistry, Mathematics) on the NCERT Class 11-12 syllabus, with exam-level problem solving.",
+      "Target JEE Main (Physics, Chemistry, Mathematics) on the NCERT Class 11-12 syllabus, with exam-level problem solving.",
+  },
+  {
+    id: "jee-advanced",
+    marking: NEGATIVE_MARKING,
+    label: "JEE Advanced",
+    levels: ["Class 11", "Class 12", "Dropper / Repeat year"],
+    defaultLevel: "Class 12",
+    focus: "Use multi-concept Physics, Chemistry and Mathematics problems at JEE Advanced depth. Explain assumptions, intermediate reasoning and checks. For single-answer practice use a single unambiguous correct choice.",
   },
   {
     id: "neet",
@@ -70,6 +78,22 @@ export const EXAMS = [
       "Target MHT-CET (PCM/PCB) on the Maharashtra State Board Class 11-12 syllabus, in the CET exam style.",
   },
   {
+    id: "sat",
+    marking: STANDARD_MARKING,
+    label: "SAT",
+    levels: [...SCHOOL_CLASSES, "Dropper / Repeat year"],
+    defaultLevel: "Class 11",
+    focus: "Use original digital SAT Reading and Writing or Math practice. Include necessary passages and data. Never claim official scores.",
+  },
+  {
+    id: "act",
+    marking: STANDARD_MARKING,
+    label: "ACT",
+    levels: [...SCHOOL_CLASSES, "Dropper / Repeat year"],
+    defaultLevel: "Class 11",
+    focus: "Use original ACT English, Reading, Math or optional Science and Writing practice. Include necessary passages and data. Never claim official scores.",
+  },
+  {
     id: "cuet",
     marking: STANDARD_MARKING,
     label: "CUET",
@@ -81,7 +105,7 @@ export const EXAMS = [
     id: "general",
     marking: STANDARD_MARKING,
     label: "General / University",
-    levels: ["School (general)", "Undergraduate", "Postgraduate", "Self-learner"],
+    levels: [...SCHOOL_CLASSES, "Dropper / Repeat year", "School (general)", "Undergraduate", "Postgraduate", "Self-learner"],
     defaultLevel: "Undergraduate",
     focus: "Not tied to a specific board; match the student's level.",
   },

@@ -1,3 +1,4 @@
+import { initialPlan, PlanFields } from "@/components/app/Preparation";
 import { useSyncStatus, retryFailedSaves, signOutStudent } from "@/lib/data/cloud-sync";
 import { chatStore, tasksStore, examsStore, quizAttemptsStore, customQuizAttemptsStore } from "@/lib/data/stores";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -57,18 +58,6 @@ export const Route = createFileRoute("/settings")({
   component: SettingsPage,
 });
 
-const YEAR_GROUPS = ["Year 8", "Year 9", "Year 10", "Year 11", "Year 12", "Year 13"];
-const CURRICULA = [
-  "GCSE",
-  "IGCSE",
-  "A Level",
-  "IB MYP",
-  "IB Diploma",
-  "CBSE",
-  "ICSE",
-  "AP / US High School",
-  "Other",
-];
 const COUNTRIES = [
   "United Kingdom",
   "India",
@@ -125,6 +114,10 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
 
   return (
     <form onSubmit={save} className="max-w-3xl space-y-4 pb-24">
+      <Section icon={<User />} title="Preparation plan">
+        {form.preparation ? <PlanFields profiles={!!initial.preparation} value={form} change={setForm}/> :
+          <Button type="button" variant="outline" onClick={()=>setForm(initialPlan(form))}>Set up study plan</Button>}
+      </Section>
       <Section icon={<User />} title="Student profile">
         <div className="grid gap-4 sm:grid-cols-2">
           <FieldRow label="Display name (optional)" htmlFor="name">
@@ -136,14 +129,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
               onChange={(e) => set("name", e.target.value)}
             />
           </FieldRow>
-          <FieldRow label="Year group" htmlFor="year">
-            <SimpleSelect
-              id="year"
-              value={form.yearGroup}
-              options={YEAR_GROUPS}
-              onChange={(v) => set("yearGroup", v)}
-            />
-          </FieldRow>
+
           <FieldRow label="Country" htmlFor="country">
             <SimpleSelect
               id="country"
@@ -152,14 +138,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
               onChange={(v) => set("country", v)}
             />
           </FieldRow>
-          <FieldRow label="Curriculum" htmlFor="curriculum">
-            <SimpleSelect
-              id="curriculum"
-              value={form.curriculum}
-              options={CURRICULA}
-              onChange={(v) => set("curriculum", v)}
-            />
-          </FieldRow>
+
         </div>
       </Section>
 
@@ -215,14 +194,14 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
             step={5}
             onChange={(v) => set("sessionLengthMin", v)}
           />
-          <SliderRow
+          {!form.preparation && <SliderRow
             label="Daily study goal"
             value={form.dailyGoalMin}
             min={15}
             max={240}
             step={15}
             onChange={(v) => set("dailyGoalMin", v)}
-          />
+          />}
           <SwitchRow
             id="reminders"
             label="Study reminders"

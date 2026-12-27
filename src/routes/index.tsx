@@ -1,3 +1,6 @@
+import { StudyPlan } from "@/components/app/Preparation";
+import { getExam as profileExam } from "@/lib/study-context";
+import { relevant, subjectsFor, target } from "@/lib/preparation";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
 import {
@@ -35,7 +38,7 @@ import { setTaskDone } from "@/lib/data/actions";
 import { customQuizAttemptsStore, examsStore, quizAttemptsStore, settingsStore, tasksStore } from "@/lib/data/stores";
 import { useSyncStatus } from "@/lib/data/cloud-sync";
 import { greetingName } from "@/lib/greeting";
-import { SUBJECTS, subjectStyle } from "@/lib/data/subjects";
+import { subjectStyle } from "@/lib/data/subjects";
 import { completionPercent, daysUntil, tasksOn, toISODate, upcomingExams } from "@/lib/planner";
 import { useStore, useToday } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -81,7 +84,9 @@ function Dashboard() {
   const todaysTasks = tasks ? tasksOn(tasks, todayKey) : [];
   const nextExam = today && exams ? upcomingExams(exams.filter(e => !e.id.startsWith("demo_")), today)[0] : undefined;
   const custom = useStore(customQuizAttemptsStore);
-  const rows = attempts && custom ? ownQuizRows(attempts, custom) : [];
+  const activeExam = settings?.preparation ? profileExam(target(settings.preparation)).label : undefined;
+  const rows = attempts && custom ? ownQuizRows(relevant(attempts,settings?.preparation),
+    custom.filter(a=>!activeExam || !a.exam || a.exam===activeExam)) : [];
   const accuracy = quizOverview(rows).accuracy;
   const subjects = subjectAccuracy(rows);
   const streak = today ? quizStreak(rows.filter(r => r.correct + r.wrong > 0).map(r => r.takenAt), today) : 0;
@@ -108,6 +113,7 @@ function Dashboard() {
         }
       />
 
+      {settings?.preparation && attempts && today && <StudyPlan settings={settings} attempts={attempts} today={today}/>}
       {settings?.reminders && remaining.length > 0 && (
         <div className="mb-4 flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
           <Bell className="size-4 shrink-0 text-primary-glow" />
@@ -240,7 +246,7 @@ function Dashboard() {
           <span className="text-xs text-muted-foreground">Your accuracy · Select to practise</span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {SUBJECTS.map((s) => {
+          {subjectsFor(settings?.preparation ? target(settings.preparation) : undefined).map((s) => {
             const style = subjectStyle(s.id);
             const value = subjects.find(row => row.subjectId === s.id)?.accuracy;
             return (

@@ -133,24 +133,25 @@ const dayNumber = (d: Date) => Math.floor(d.getTime() / 86_400_000);
  * The topic today's mission focuses on: most overdue, then weakest, then a daily rotation.
  * Only attempts from before today count, so the target stays fixed while the student works on it.
  */
-export function missionTopic(allAttempts: QuizAttempt[], today: Date): TopicRef {
+export function missionTopic(allAttempts: QuizAttempt[], today: Date, ids?: SubjectId[]): TopicRef {
   const todayKey = toISODate(today);
   const attempts = allAttempts.filter((a) => localDate(a.takenAt) < todayKey);
   const due = revisionDue(attempts, today)[0];
   if (due) return { subjectId: due.subjectId, topicId: due.topicId };
   const weak = weakAreas(attempts)[0];
   if (weak) return { subjectId: weak.subjectId, topicId: weak.topicId };
-  return ALL_TOPICS[dayNumber(today) % ALL_TOPICS.length] as TopicRef;
+  const pool = ids?.length ? ALL_TOPICS.filter(t=>ids.includes(t.subjectId)) : ALL_TOPICS;
+  return pool[dayNumber(today) % pool.length] as TopicRef;
 }
 
 /** Three small goals for today. Only the student's own actions complete them. */
 export function dailyMissions(
   today: Date,
-  data: { tasks: StudyTask[]; attempts: QuizAttempt[]; activity: ActivityEvent[] },
+  data: { tasks: StudyTask[]; attempts: QuizAttempt[]; activity: ActivityEvent[]; ids?: SubjectId[] },
 ): Mission[] {
   const todayKey = toISODate(today);
   const todayEvents = data.activity.filter((e) => localDate(e.at) === todayKey);
-  const topic = missionTopic(data.attempts, today);
+  const topic = missionTopic(data.attempts, today, data.ids);
   const hasTasksToday = data.tasks.some((t) => t.date === todayKey);
 
   return [

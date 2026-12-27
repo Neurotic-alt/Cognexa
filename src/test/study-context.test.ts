@@ -12,15 +12,16 @@ const base: StudyChoice = {
 };
 
 describe("Exam / Curriculum options", () => {
-  it("offers exactly the eight requested exams", () => {
+  it("offers separate JEE and JEE Advanced preparation", () => {
     expect(EXAMS.map((e) => e.label)).toEqual([
       "CBSE",
       "ICSE",
       "Maharashtra State Board",
       "JEE",
+      "JEE Advanced",
       "NEET",
       "MHT-CET",
-      "CUET",
+      "SAT", "ACT", "CUET",
       "General / University",
     ]);
   });
@@ -28,7 +29,8 @@ describe("Exam / Curriculum options", () => {
   it("keeps a class the exam offers and swaps in the default otherwise", () => {
     expect(levelFor("jee", "Class 11")).toBe("Class 11");
     expect(levelFor("jee", "Class 8")).toBe("Class 12");
-    expect(levelFor("general", "Class 10")).toBe("Undergraduate");
+    expect(levelFor("general", "Class 10")).toBe("Class 10");
+    expect(levelFor("general", "unknown")).toBe("Undergraduate");
   });
 
   it("falls back to CBSE for an unknown saved curriculum", () => {

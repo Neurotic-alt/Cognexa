@@ -66,6 +66,46 @@ try {
       await page.getByRole("heading", {level:1}).first().waitFor();
       await checkWidth(path);
     }
+    await visit("/settings");
+    await button("Set up study plan").click();
+    await page.locator('select[aria-label="Class"]').selectOption("Class 11");
+    await button("NEET").click();
+    await page.getByLabel("Also prepare for Boards").check();
+    await button("Save settings").click();
+    await visit("/");
+    await page.getByText(/NEET · Class 11/).first().waitFor();
+    await checkWidth("NEET dashboard");
+    await visit("/quiz");
+    await button("Biology").waitFor();
+    assert.equal(await button("Mathematics").count(),0);
+    await checkWidth("NEET quiz");
+    await visit("/settings");
+    await button("JEE Advanced").click();
+    await button("Save settings").click();
+    await visit("/quiz");
+    await button("Mathematics").waitFor();
+    assert.equal(await button("Biology").count(),0);
+    await visit("/settings");
+    await page.locator('select[aria-label="Class"]').selectOption("Class 9");
+    await button("Save settings").click();
+    await visit("/quiz");
+    await button("History").waitFor();
+    await button("English").waitFor();
+    await button("Biology").waitFor();
+    await button("Mathematics").waitFor();
+    for (const name of ["SAT","ACT"]) {
+      await visit("/settings");
+      await button(name).click();
+      await button("Save settings").click();
+      await visit("/");
+      await page.getByRole("link",{name:name==="SAT"?"Reading and Writing":"Science (optional)",exact:true}).waitFor();
+      await checkWidth(name);
+    }
+    await page.locator('select[aria-label="Switch profile"]').selectOption("neet");
+    await page.getByText(/NEET · Class 11/).first().waitFor();
+    await visit("/");
+    await page.getByText(/NEET · Class 11/).first().waitFor();
+    console.log("Preparation profiles passed", width);
     assert.deepEqual(errors, []);
     console.log("Smoke passed at " + width + "px");
     } catch (error) {
