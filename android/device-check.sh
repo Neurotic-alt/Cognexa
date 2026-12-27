@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-image="system-images;android-35;google_apis;x86_64"
+image="system-images;android-30;default;x86_64"
+sudo apt-get update -qq
+sudo apt-get install -y libpulse0 libxkbcommon-x11-0 libxcb-cursor0
+df -h /home
 sdkmanager "emulator" "$image"
-echo no | avdmanager create avd -n CognexaTest -k "$image" --force
+echo no | avdmanager create avd -d pixel_2 -n CognexaTest -k "$image" --force
 if [[ ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(whoami):rw" /dev/kvm; fi
-emulator -avd CognexaTest -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >"$RUNNER_TEMP/emulator.log" 2>&1 &
-trap 'adb emu kill || true' EXIT
-adb wait-for-device
-until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done
+adb start-server
+emulator -avd CognexaTest -no-window -no-audio -no-boot-anim -no-snapshot -gpu software -no-metrics -memory 2048 -cores 2 -partition-size 1024 >"$RUNNER_TEMP/emulator.log" 2>&1 &
+pid=$!
+trap 'tail -60 "$RUNNER_TEMP/emulator.log"; adb emu kill || true' EXIT
+for i in {1..90}; do
+  kill -0 "$pid" || exit 1
+  if timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+  sleep 2
+done
+adb devices
+timeout 5 adb shell getprop sys.boot_completed | grep -q 1
 adb shell input keyevent 82
 adb install android/Cognexa-preview.apk
 app=app.cognexaai.study.google
