@@ -1,3 +1,4 @@
+import {ReportAI} from "@/components/app/ReportAI";
 import { weeklyPrompt } from "@/lib/revision-plan";
 import { tasksStore, quizAttemptsStore } from "@/lib/data/stores";
 import { accountGeneration, watchCompanion } from "@/lib/data/cloud-sync";
@@ -551,6 +552,7 @@ function Message({
               toast.error("Select the answer and copy it manually.");
             }
           }}>Copy answer</button>
+        {!message.isDemo && <ReportAI source="Companion" content={[message.text,message.practice?.prompt].filter(Boolean).join(" ")}/>} 
         {message.practice && <PracticeCard question={message.practice} />}
         {practice && (
           <Link

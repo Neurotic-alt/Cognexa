@@ -1,3 +1,4 @@
+import {ReportAI} from "@/components/app/ReportAI";
 import { adaptive as buildMock } from "@/lib/study-upgrades";
 import { subjectsFor } from "@/lib/preparation";
 import { ReviewDeck } from "@/components/app/ReviewDeck";
@@ -606,6 +607,7 @@ function QuizStudio() {
                   </div>
                 )}
                 <p className="font-medium">{q.prompt}</p>
+                {!localLabel && <ReportAI source="Quiz" content={q.prompt+" "+q.explanation}/>} 
                 <div
                   className="mt-4 grid gap-2"
                   role="radiogroup"
