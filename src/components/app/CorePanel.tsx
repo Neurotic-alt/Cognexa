@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {solve,audit,formulas,reference} from "@/lib/core";
-import {localLookup} from "@/lib/local-study";
+import {coreMatch} from "@/lib/local-study";
 import {ReportAI} from "./ReportAI";
 import {Button} from "@/components/ui/button";
 import type {RecallCard} from "@/lib/data/types";
@@ -45,20 +45,28 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
   }
   function run(){
     const q=query.trim(),answer=solve(q);
-    if(answer)return show({source:"Core calculator",text:answer});
+    if(answer)return show({source:answer.startsWith("Need more detail")?"Check your question":answer.includes("\nAnswer: ")?"Core · Worked solution":"Core calculator",text:answer});
     const ref=reference(q);
     context.current=ref?"Core reference · "+ref.join("\n")+"\n\n":"";
     if(ref&&state!=="Ready")return show({source:"Core reference · "+ref[0],text:ref[1]});
-    const match=localLookup(q,cards)[0];
+    const match=coreMatch(q,cards);
     if(state==="Ready"&&worker.current){
       show({source:"",text:""});
       status("Thinking");
       worker.current.postMessage({type:"ask",prompt:"Write arithmetic equalities on separate lines using only numbers and + - * / =. "+q+(ref?"\nReference: "+ref[1]:match?"\nPossible study reference, use only if relevant: "+match.prompt+" "+match.detail:"")});
-    }else show(match?{source:"Related material · Unverified · "+match.source,text:match.prompt+"\n"+match.detail}:{source:"No library match",text:"Try a topic from your cards, a calculation like 12 × 8, or enable Qwen for open questions."});
+    }else show(match?{source:"Related material · Unverified · "+match.source,text:match.prompt+"\n"+match.detail}:{source:"I couldn’t solve this question",text:"Try one of the word problem examples, include units and the quantity to find, or enter a single equation. No matching study card was found."});
   }
   return <section className="mb-5 space-y-3 rounded-2xl border bg-card p-4 text-sm">
     <h2 className="text-lg font-semibold">Cognexa Core</h2>
     <p>Check an answer like 2 + 2 = 14, solve 3x + 7 = 22, or search your cards. Core entries stay out of chat history.</p>
+    <details><summary className="cursor-pointer font-medium underline">JEE word problems · try an example</summary>
+      <p className="my-2 text-muted-foreground">Choose an example and change the values. Core supports exact digit counts, blackbody heat flux ratios and van der Waals coefficient ratios. Check the assumptions in the working.</p>
+      <div className="grid gap-2">{[
+        ["Count digits","How many 5-digit numbers from 0, 1, 2 and 3 contain exactly two zeros and exactly one three?"],
+        ["Radiation shields","Two black plates in vacuum have fixed temperatures. Insert three identical shields. Find final flux / initial flux."],
+        ["Gas coefficients","For a van der Waals gas, find the ratio of coefficients V² to V. P=100, T=250, a=4, b=0.05, R=0.08 in dm³, atm, mol, K."]
+      ].map(([title,example])=><button type="button" key={title} disabled={busy} className="rounded-xl border p-3 text-left hover:bg-muted" onClick={()=>{setQuery(example!);show({source:"",text:""})}}><strong>{title}</strong><span className="block">{example}</span></button>)}</div>
+    </details>
     <details><summary className="cursor-pointer font-medium underline">Formula and science library</summary>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">{formulas.map(([title,detail])=><details key={title} className="rounded-xl border p-3"><summary className="cursor-pointer font-medium">{title}</summary><p className="mt-2">{detail}</p></details>)}</div>
     </details>
@@ -76,7 +84,7 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
         ["Projectile motion","A ball is launched at 20 m/s at 45 degrees. Find the range. Take g = 10 m/s²"]
       ].map(([title,example])=><button type="button" key={title} disabled={busy} className="rounded-xl border p-3 text-left hover:bg-muted" onClick={()=>{setQuery(example!);show({source:"",text:""})}}><strong>{title}</strong><span className="block">{example}</span></button>)}</div>
     </details>
-    <textarea aria-label="Core study prompt" placeholder="Enter an equation or study question" className="block w-full rounded-xl border bg-background p-3 text-base" maxLength={1500} value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);show({source:"",text:""})}}/>
+    <textarea aria-label="Core study prompt" placeholder="Enter an equation or study question" rows={4} className="block w-full rounded-xl border bg-background p-3 text-base" maxLength={1500} value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);show({source:"",text:""})}}/>
     <div className="flex flex-wrap items-center gap-3"><Button disabled={busy||!query.trim()} onClick={run}>Run Core</Button>
       <span role="status">Qwen · {state}</span>
       {worker.current&&<Button variant="outline" onClick={()=>stop()}>{busy?"Cancel":"Unload Qwen"}</Button>}

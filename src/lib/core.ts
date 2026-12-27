@@ -1,3 +1,5 @@
+import {interpretProblem} from "./core-problems";
+
 // Exact fractions. Limit the input and operations before doing any BigInt work.
 type Ratio={n:bigint,d:bigint};
 function fraction(n:bigint,d=1n):Ratio{
@@ -76,6 +78,11 @@ export function audit(text:string){
   return notes.length?"Core checked only these arithmetic lines:\n"+notes.join("\n")+"\nOther claims are unverified.":"Unverified answer. Check facts and calculations against your notes.";
 }
 export function solve(input:string){
+  const problem=interpretProblem(input);
+  if(problem)return problem.answer===undefined
+    ? "Need more detail · "+problem.topic+"\n"+problem.work
+    : problem.topic+"\nAnswer: "+problem.answer+"\n\n"+problem.work;
+
   const s=normalize(input).replace(/^(what is|calculate|solve|check|verify)\s+/i,"").replace(/\s*=?\s*\?$/,"").trim();
   if(!s||s.length>160)return undefined;
   try{

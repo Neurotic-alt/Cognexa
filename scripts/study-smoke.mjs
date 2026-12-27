@@ -305,6 +305,13 @@ const origin = "http://127.0.0.1:"+proxy.address().port;
     await page.getByRole("button",{name:/^Projectile motion A ball/}).click();
     await button("Run Core").click();
     await page.getByText(/Range .*40 m/).waitFor();
+    await page.getByText(/JEE word problems · try an example/).click();
+    for(const [label,answer] of [["Count digits","72"],["Radiation shields","1/4"],["Gas coefficients","-6.25 mol/dm³"]]){
+      await page.getByRole("button",{name:new RegExp("^"+label)}).click();
+      await button("Run Core").click();
+      await page.getByText("Answer: "+answer,{exact:false}).first().waitFor();
+      await checkWidth(label);
+    }
     await page.getByText(/Enable Qwen on this device/).click();
     await button("Download and start Qwen").waitFor();
     await checkWidth("Cognexa Core");
