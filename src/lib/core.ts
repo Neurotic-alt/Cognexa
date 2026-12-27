@@ -90,6 +90,8 @@ export function solve(input:string){
       if(back.n!==c.n||back.d!==c.d)return "Could not confirm the solution.";
       return "Subtract ("+display(b)+") from both sides.\nDivide by "+display(a)+".\nx = "+display(x)+"\nSubstitution check passed. Both sides equal "+display(c)+".";
     }
+    const method=methods(s);
+    if(method)return method;
     const extra=advanced(s);
     if(extra)return extra;
     if(!/\d/.test(s)||!/[+*/^=()-]/.test(s))return undefined;
@@ -197,5 +199,105 @@ function advanced(s:string){
   const lines=expr.split(/\s*(?:;|,|\n| and )\s*/);
   if(lines.length===2&&/[xy]/.test(expr))return simultaneous(lines);
   if(expr.includes("x")&&expr.includes("="))return roots(expr);
+  return undefined;
+}
+
+// Fast local methods. Accept whole questions only, with explicit units for angles.
+function approx(value:number){
+  if(!Number.isFinite(value))throw Error();
+  return String(Number(value.toPrecision(10)));
+}
+type Basis="sin(x)"|"cos(x)"|"e^x";
+function byParts(poly:bigint[],basis:Basis){
+  // Apply integration by parts until the derivative of the polynomial vanishes.
+  const pieces=new Map<Basis,bigint[]>();
+  let factor=1n;
+  for(let step=0;step<=12;step++){
+    if(!poly.some(Boolean))break;
+    if(basis==="sin(x)")factor=-factor;
+    basis=basis==="sin(x)"?"cos(x)":basis==="cos(x)"?"sin(x)":basis;
+    const row=pieces.get(basis)??Array<bigint>(13).fill(0n);
+    for(let k=0;k<13;k++)row[k]=row[k]!+factor*poly[k]!;
+    pieces.set(basis,row);
+    poly=poly.slice(1).map((v,i)=>v*BigInt(i+1));
+    poly.push(0n);
+    factor=-factor;
+  }
+  const result:string[]=[];
+  for(const [fn,row] of pieces){
+    const termsOut:string[]=[];
+    for(let k=12;k>=0;k--){
+      const a=row[k]!;
+      if(!a)continue;
+      const abs=a<0n?-a:a;
+      const sign=a<0n?(termsOut.length?" − ":"-"):(termsOut.length?" + ":"");
+      termsOut.push(sign+(k&&abs===1n?"":String(abs))+(k?"x"+(k>1?"^"+k:""):""));
+    }
+    if(termsOut.length)result.push("("+termsOut.join("")+") · "+fn);
+  }
+  return "Use integration by parts repeatedly. Differentiate the polynomial and integrate the other factor until the polynomial vanishes.\nF(x) = "+(result.join(" + ")||"0")+" + C";
+}
+function methods(raw:string){
+  const s=raw.toLowerCase().replace(/π/g,"pi").replace(/\s+/g," ").trim();
+  const product=s.match(/^integrate (.+?)\s*\*?\s*(sin\(x\)|cos\(x\)|e\^x)(?:\s*dx)?$/);
+  if(product){
+    const prefix=product[1]!.trim();
+    const wrapped=prefix.startsWith("(")&&prefix.endsWith(")");
+    if(!wrapped&&(/[+-]/.test(prefix.slice(1))||/\d\s+\d/.test(prefix)))return undefined;
+    const p=terms(wrapped?prefix.slice(1,-1):prefix);
+    return byParts(p,product[2] as Basis);
+  }
+  const simple=s.match(/^(integrate|differentiate) (sin|cos|exp|ln)\(([+-]?\d{0,5})\*?x(?:\s*([+-])\s*(\d{1,5}))?\)(?:\s*dx)?$/);
+  if(simple){
+    const [,cmd,fn,coeff,sign,offset]=simple;
+    if((!coeff||coeff==="+"||coeff==="-")&&s.includes("*")||cmd==="differentiate"&&s.endsWith("dx"))return undefined;
+    const a=Number(coeff==="-"?-1:coeff==="+"||!coeff?1:coeff);
+    if(!a)return undefined;
+    const arg="("+(coeff==="+"?"":coeff)+"x"+(sign?sign+offset:"")+")";
+    const part=fn==="sin"?"cos"+arg:fn==="cos"?"sin"+arg:"exp"+arg;
+    const domain=fn==="ln"?" for "+arg+" > 0":"";
+    if(cmd==="differentiate"){
+      const value=fn==="ln"?a+"/"+arg:(fn==="cos"?-a:a)+" · "+part;
+      return "Use the chain rule. The inner derivative is "+a+".\nf′(x) = "+value+domain;
+    }
+    const value=fn==="ln"?"("+arg+" · ln"+arg+" − "+arg+")/"+a:part+"/"+(fn==="sin"?-a:a);
+    return "Substitute u = "+arg+", so du = "+a+" dx.\nF(x) = "+value+" + C"+domain;
+  }
+  if(/^integrate 1\s*\/\s*x(?:\s*dx)?$/.test(s))return "F(x) = ln|x| + C on each interval excluding zero.";
+  const trig=s.match(/^(sin|cos|tan)\(\s*(-?(?:\d{1,6}(?:\.\d+)?|(?:\d{1,5}\*?)?pi))\s*(?:\/\s*(\d{1,6}))?\s*(°|deg|degrees|rad)?\s*\)$/);
+  if(trig){
+    const [,fn,value,den,unit]=trig;
+    const pi=value!.includes("pi"),degrees=!!unit&&unit!=="rad";
+    if(!pi&&!unit)return "Specify degrees or radians, for example sin(30°) or sin(0.5 rad).";
+    if(pi&&degrees)return undefined;
+    const n=pi?Number(value!.replace(/\*?pi$/,"")||1):Number(value);
+    const d=Number(den??1);
+    if(!d)return "Division by zero is undefined.";
+    const scale=value==="-pi"?-1:n;
+    const x=scale/d*(pi?Math.PI:degrees?Math.PI/180:1);
+    if(pi||degrees){
+      const turns=scale*12/(d*(pi?1:180));
+      if(Number.isInteger(turns)){
+        const k=(turns%24+24)%24;
+        if(fn==="tan"&&k%12===6)return "Undefined because cos(x) = 0.";
+        if(fn==="tan"&&k%12===0||fn==="sin"&&k%12===0||fn==="cos"&&k%12===6)return "Result: 0";
+      }
+    }
+    const answer=fn==="sin"?Math.sin(x):fn==="cos"?Math.cos(x):Math.tan(x);
+    return "Angle in radians ≈ "+approx(x)+"\nResult ≈ "+approx(answer);
+  }
+  const log=s.match(/^(ln|log(?:_?(\d{1,6}(?:\.\d+)?))?)\((-?\d{1,12}(?:\.\d{1,12})?)\)$/);
+  if(log){
+    const b=log[1]==="ln"?Math.E:Number(log[2]??10),x=Number(log[3]);
+    if(x<=0||b<=0||b===1)return "Outside the real domain. The argument and base must be positive and the base cannot be 1.";
+    return "Change of base: ln("+x+") / ln("+(log[1]==="ln"?"e":b)+")\nResult ≈ "+approx(Math.log(x)/Math.log(b));
+  }
+  const projectile=s.match(/^(?:a )?(?:ball|projectile) (?:is )?(?:launched|thrown|projected) at (\d{1,5}(?:\.\d+)?) m\/s (?:at |and )?(\d{1,2}(?:\.\d+)?)(?:°| degrees)(?: above (?:the )?horizontal)?[,.]? (?:find |calculate )?(?:the )?(?:range|maximum height|time of flight)(?:[,.]? (?:take )?g\s*=\s*(\d{1,3}(?:\.\d+)?)(?: m\/s\^2)?)?\.?$/);
+  if(projectile){
+    const speed=Number(projectile[1]),angle=Number(projectile[2]),g=Number(projectile[3]??9.8);
+    if(!g||!speed||angle>90)return undefined;
+    const theta=angle*Math.PI/180,ux=angle===90?0:speed*Math.cos(theta),uy=speed*Math.sin(theta),time=2*uy/g;
+    return "Assume equal launch and landing heights, no drag and g = "+g+" m/s².\nHorizontal speed ≈ "+approx(ux)+" m/s. Vertical speed ≈ "+approx(uy)+" m/s.\nTime = 2uᵧ/g ≈ "+approx(time)+" s\nRange = uₓ × time ≈ "+approx(ux*time)+" m\nMaximum height = uᵧ²/(2g) ≈ "+approx(uy*uy/(2*g))+" m";
+  }
   return undefined;
 }
