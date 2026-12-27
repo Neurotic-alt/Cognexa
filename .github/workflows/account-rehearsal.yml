@@ -31,7 +31,7 @@ jobs:
           mkdir "$RUNNER_TEMP/rehearsal"
           cd "$RUNNER_TEMP/rehearsal"
           supabase init --yes
-          cp -r "$GITHUB_WORKSPACE/supabase/migrations" supabase/
+
           supabase start -x studio,edge-runtime,logflare,vector,realtime,imgproxy,postgres-meta,supavisor > "$RUNNER_TEMP/local-start.log"
       - name: Verify deletion against local Auth, Storage and Postgres
         run: |
@@ -39,6 +39,13 @@ jobs:
           supabase status -o env > "$RUNNER_TEMP/local.env"
           source "$RUNNER_TEMP/local.env"
           test "$API_URL" = "http://127.0.0.1:54321"
+          # Test-only fixture on an ephemeral loopback database, never a linked project.
+          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          create table public.student_data(user_id uuid not null references auth.users(id), key text not null, data jsonb, updated_at timestamptz default now(), primary key(user_id,key));
+          alter table public.student_data enable row level security;
+          grant all on public.student_data to service_role;
+          notify pgrst,'reload schema';
+          SQL
           export LOCAL_TEST_ADMIN="$SERVICE_ROLE_KEY" LOCAL_TEST_ANON="$ANON_KEY"
           cd "$GITHUB_WORKSPACE"
           bun run test src/lib/delete-self.local.test.ts

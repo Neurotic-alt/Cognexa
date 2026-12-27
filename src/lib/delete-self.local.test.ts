@@ -18,6 +18,8 @@ it.skipIf(!adminKey || !anon)("deletes one disposable student while preserving t
   const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
   const admin=createClient(url,adminKey!,options);
   local.admin=admin;
+  const bucket=await admin.storage.createBucket(MATERIAL_BUCKET,{public:false});
+  if(bucket.error)throw bucket.error;
   async function student(){
     const email=crypto.randomUUID()+"@example.com",password=crypto.randomUUID()+"Az2!";
     const created=await admin.auth.admin.createUser({email,password,email_confirm:true});
@@ -26,9 +28,9 @@ it.skipIf(!adminKey || !anon)("deletes one disposable student while preserving t
     const login=await client.auth.signInWithPassword({email,password});
     if(login.error)throw login.error;
     const uid=created.data.user.id;
-    const rows=await client.from("student_data").insert(["tasks","ai-report-"+crypto.randomUUID()].map(key=>({user_id:uid,key,data:[]})));
+    const rows=await admin.from("student_data").insert(["tasks","ai-report-"+crypto.randomUUID()].map(key=>({user_id:uid,key,data:[]})));
     if(rows.error)throw rows.error;
-    const file=await client.storage.from(MATERIAL_BUCKET).upload(uid+"/sample--notes.txt",new Blob(["test"],{type:"text/plain"}));
+    const file=await admin.storage.from(MATERIAL_BUCKET).upload(uid+"/sample--notes.txt",new Blob(["test"],{type:"text/plain"}));
     if(file.error)throw file.error;
     return {uid,token:login.data.session.access_token,client,email,password};
   }

@@ -1,3 +1,4 @@
+import {confirmUpload} from "./confirm-upload";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -18,17 +19,24 @@ export const uploadMaterialFn = createServerFn({ method: "POST" }).middleware([r
     const { assertSignature, extractWord, splitPdf } = await import("./materials.server");
     const mime = fileMime(file.name);
     if (!mime) throw new Error("Unsupported file.");
+    const bucket=context.supabase.storage.from(MATERIAL_BUCKET);
+    const existing=await bucket.list(context.userId,{limit:51});
+    if(existing.error || !existing.data) throw new Error("File storage is unavailable.");
+    if(existing.data.length>=50)throw new Error("Your library holds 50 files. Remove one before uploading.");
     const bytes = new Uint8Array(await file.arrayBuffer());
     assertSignature(bytes, mime);
     if (mime.includes("wordprocessingml")) extractWord(bytes);
     if (mime === "application/pdf") await splitPdf(bytes, file.name);
-    const existing = await context.supabase.storage.from(MATERIAL_BUCKET).list(context.userId, { limit: 51 });
-    if (existing.error) throw new Error("File storage is unavailable.");
-    if ((existing.data?.length ?? 0) >= 50) throw new Error("Your library holds 50 files. Remove one before uploading.");
     const name = file.name.replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(-120);
     const path = `${context.userId}/${crypto.randomUUID()}--${name}`;
     const { error } = await context.supabase.storage.from(MATERIAL_BUCKET).upload(path, bytes, { contentType: mime, upsert: false });
     if (error) throw new Error("Couldn't save your file. Please try again.");
+    // Another device may have filled the final slot while this upload was in flight.
+    // Roll back only this request's unique object. Never remove an older study file.
+    await confirmUpload(
+      async()=>{const r=await bucket.list(context.userId,{limit:51});return r.error?undefined:r.data?.length;},
+      async()=>{const r=await bucket.remove([path]);return !r.error && r.data?.length===1;}
+    );
     return { path, name, size: file.size, createdAt: new Date().toISOString() };
   });
 export const listMaterialsFn = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
