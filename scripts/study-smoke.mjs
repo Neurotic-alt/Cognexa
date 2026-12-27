@@ -100,6 +100,12 @@ const origin = "http://127.0.0.1:"+proxy.address().port;
     await page.getByText("Scheduled · View planner").first().waitFor();
     await checkWidth("ErrorGraph");
     await capture("errorgraph");
+    await visit("/companion");
+    await page.getByText("Review my mistakes · ErrorGraph",{exact:true}).click();
+    await page.getByText(/Last score/).first().waitFor();
+    await page.getByRole("link",{name:"See ErrorGraph",exact:true}).waitFor();
+    await checkWidth("Core review");
+    await visit("/progress?view=errorgraph");
     if(width===375 && process.env.COGNEXA_SHOTS) {
       const promo=await context.newPage();
       await promo.setViewportSize({width:1024,height:500});
@@ -305,8 +311,14 @@ const origin = "http://127.0.0.1:"+proxy.address().port;
     await page.getByRole("button",{name:/^Projectile motion A ball/}).click();
     await button("Run Core").click();
     await page.getByText(/Range .*40 m/).waitFor();
+    await page.getByText("Formula and science library",{exact:true}).click();
+    await page.getByLabel("Search formulas and concepts").fill("osmosis");
+    await page.getByText("Osmosis",{exact:true}).click();
+    await page.getByText(/lower water potential/).first().waitFor();
+    await checkWidth("Core library");
+    await page.getByText("Formula and science library",{exact:true}).click();
     await page.getByText(/JEE word problems · try an example/).click();
-    for(const [label,answer] of [["Parallel resistors","2 Ω"],["Series resistors","13 Ω"],["Arithmetic progression","47"],["Geometric progression","765"],["Molarity","0.5 M"],["Dilution","0.4 M"],["Count digits","72"],["Radiation shields","1/4"],["Gas coefficients","-6.25 mol/dm³"]]){
+    for(const [label,answer] of [["Circuit power","72 W"],["Mass to molarity","0.2 M"],["Balance point","40 cm"],["Radiant energy","2400 J"],["Electrolysis","60 A"],["Apparent weight","60 N"],["Parallel resistors","2 Ω"],["Series resistors","13 Ω"],["Arithmetic progression","47"],["Geometric progression","765"],["Molarity","0.5 M"],["Dilution","0.4 M"],["Count digits","72"],["Radiation shields","1/4"],["Gas coefficients","-6.25 mol/dm³"]]){
       await page.getByRole("button",{name:new RegExp("^"+label)}).click();
       const started=performance.now();
       await button("Run Core").click();

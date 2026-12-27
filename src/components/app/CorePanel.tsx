@@ -1,5 +1,5 @@
-import {useEffect,useRef,useState} from "react";
-import {solve,audit,formulas,reference} from "@/lib/core";
+import {lazy,Suspense,useEffect,useRef,useState} from "react";
+import {solve,audit,reference} from "@/lib/core";
 import {coreMatch} from "@/lib/local-study";
 import {ReportAI} from "./ReportAI";
 import {Button} from "@/components/ui/button";
@@ -8,6 +8,24 @@ import type {RecallCard} from "@/lib/data/types";
 // Defer code and model loading until someone uses the solver.
 // Keep the old calculator available even if a chunk is offline or slow.
 const loadMethods=()=>import("@/lib/core-methods").catch(()=>null);
+
+function OfflineHelp(){return <p>Reconnect and reopen Companion to load the study tools.</p>}
+const Review=lazy(()=>import("./CoreReview").then(m=>({default:m.CoreReview})).catch(()=>({default:OfflineHelp})));
+const Library=lazy(()=>import("./CoreLibrary").then(m=>({default:m.CoreLibrary})).catch(()=>({default:OfflineHelp})));
+function Resources(){
+  const [review,setReview]=useState(false);
+  const [library,setLibrary]=useState(false);
+  return <Suspense fallback={<p role="status">Opening study tools…</p>}>
+    <details onToggle={e=>setReview(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-medium underline">Review my mistakes · ErrorGraph</summary>
+      {review&&<Review/>}
+    </details>
+    <details onToggle={e=>setLibrary(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-medium underline">Formula and science library</summary>
+      {library&&<Library/>}
+    </details>
+  </Suspense>;
+}
 
 export function CorePanel({cards}:{cards:RecallCard[]}){
   const context=useRef("");
@@ -78,6 +96,12 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
     <details onToggle={e=>{if(e.currentTarget.open)void loadMethods()}}><summary className="cursor-pointer font-medium underline">JEE word problems · try an example</summary>
       <p className="my-2 text-muted-foreground">Choose an example and change the values. Core detects the method and shows its working. Include units on each value. For AP and GP use integer inputs and up to 100 terms. Check the assumptions in the working.</p>
       <div className="grid gap-2">{[
+        ["Circuit power","6 Ω and 3 Ω resistors are in parallel across 12 V. Find total power in W."],
+        ["Mass to molarity","5.85 g of solute of molar mass 58.5 g/mol makes 500 mL of solution. Find molarity."],
+        ["Balance point","A massless 120 cm rod has 2 kg and 4 kg at its ends. Find the center of mass from the 4 kg end in cm."],
+        ["Radiant energy","At normal incidence a black surface of 250 cm² receives 800 W/m² for 2 minutes. Find the energy absorbed."],
+        ["Electrolysis","During electrolysis of Cu2+ to Cu, what current deposits 0.3 mol in 965 s? F = 96500 C/mol."],
+        ["Apparent weight","A 60 kg mass rides an elevator in SHM with amplitude 0.5 m and period 2π s. What is the peak-to-peak variation in apparent weight?"],
         ["Parallel resistors","Find equivalent resistance of 6 Ω and 3 Ω in parallel."],
         ["Series resistors","A 4 ohm resistor and a 9 ohm resistor are connected end to end. Find total resistance."],
         ["Arithmetic progression","Find the 12th term of an AP with first term 3 and common difference 4."],
@@ -89,9 +113,7 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
         ["Gas coefficients","For a van der Waals gas, find the ratio of coefficients V² to V. P=100, T=250, a=4, b=0.05, R=0.08 in dm³, atm, mol, K."]
       ].map(([title,example])=><button type="button" key={title} disabled={busy} className="rounded-xl border p-3 text-left hover:bg-muted" onClick={()=>{setQuery(example!);show({source:"",text:""})}}><strong>{title}</strong><span className="block">{example}</span></button>)}</div>
     </details>
-    <details><summary className="cursor-pointer font-medium underline">Formula and science library</summary>
-      <div className="mt-2 grid gap-2 sm:grid-cols-2">{formulas.map(([title,detail])=><details key={title} className="rounded-xl border p-3"><summary className="cursor-pointer font-medium">{title}</summary><p className="mt-2">{detail}</p></details>)}</div>
-    </details>
+    <Resources/>
     <details><summary className="cursor-pointer font-medium underline">Advanced maths · try an example</summary>
       <p className="my-2 text-muted-foreground">Choose an example, edit it, then run Core. Use expanded polynomials with integer coefficients up to degree 12 for calculus. Separate two linear equations with a semicolon. Use ° or rad for angles. Log defaults to base 10. For projectiles, follow the example wording.</p>
       <div className="grid gap-2 sm:grid-cols-2">{[

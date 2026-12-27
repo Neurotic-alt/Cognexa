@@ -1,3 +1,4 @@
+import {multiStep} from "./core-multistep";
 import {features} from "./core-features";
 import {labels,weights} from "./core-weights";
 
@@ -107,6 +108,8 @@ function chemistry(s:string,dilution:boolean):Result|undefined{
 export function tryMethod(input:string):Result|undefined{
   if(input.length>1500||!/\d/.test(input))return;
   const s=input.normalize("NFKC").toLowerCase().replace(/[−–—]/g,"-").replace(/\s+/g," ").trim();
+  const combined=multiStep(s);
+  if(combined)return combined;
   const method=predictMethod(s);
   if(method==="geometric"||method==="arithmetic")return sequence(s,method==="geometric");
   if(/(?:\d|\s)[-+]\s*\d|^[-+]\d|(?:^|\s)\.\d|\d\s*[\/×*]\s*\d|\d[eE]\d/.test(s))return;

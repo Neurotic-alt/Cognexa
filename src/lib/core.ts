@@ -108,22 +108,7 @@ export function solve(input:string){
   }catch(e){return e instanceof RangeError?e.message:undefined}
 }
 
-export const formulas=[
-  ["Kinetic energy","KE = ½mv². Use mass in kg and speed in m/s for energy in joules at nonrelativistic speeds."],
-  ["Newton's second law","F_net = ma for constant mass in an inertial frame. A net force of 1 N accelerates 1 kg by 1 m/s²."],
-  ["Ohm's law","V = IR for an ohmic resistor under constant physical conditions. Use volts, amperes and ohms."],
-  ["Momentum","p = mv in classical mechanics. Momentum points along velocity and has units kg·m/s."],
-  ["Density","ρ = m/V. Divide mass by volume for average density."],
-  ["Molarity","M = n/V. Divide moles of solute by litres of solution for mol/L."],
-  ["Ideal gas law","PV = nRT. Use absolute pressure and kelvin. For Pa and m³, R ≈ 8.314 J/(mol·K)."],
-  ["Quadratic formula","For ax² + bx + c = 0 with a ≠ 0, x = (−b ± √(b² − 4ac))/(2a). A negative discriminant gives no real roots."],
-  ["Pythagorean theorem","For a right triangle with hypotenuse c, a² + b² = c²."],
-  ["Photosynthesis","Simplified net equation for oxygenic photosynthesis: 6CO₂ + 6H₂O + light energy → C₆H₁₂O₆ + 6O₂. Released oxygen comes from water."]
-] as const;
-export function reference(q:string){
-  const topic=q.toLowerCase().replace(/’/g,"'").trim();
-  return formulas.find(([title])=>topic.includes(title.toLowerCase()));
-}
+export {formulas,reference} from "./core-library";
 // Expanded polynomials with integer coefficients. Index 0 is the constant, 13 is y.
 function terms(input:string,system=false){
   if(/\d\s+\d/.test(input))throw Error();
