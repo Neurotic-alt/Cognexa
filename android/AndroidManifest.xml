@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET"/>
   <queries><intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent></queries>
-  <application android:label="Cognexa 0.3" android:icon="@drawable/cognexa" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <application android:label="Cognexa" android:icon="@drawable/cognexa" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
     <meta-data android:name="asset_statements" android:resource="@string/asset_statements"/>
     <activity android:name=".MainActivity$TimerActivity" android:exported="false"/>
     <activity android:name=".MainActivity" android:exported="true">

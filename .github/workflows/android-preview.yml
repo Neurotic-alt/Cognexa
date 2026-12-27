@@ -18,8 +18,15 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.11.1'
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
       - run: bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cognexa-0.4-UNSIGNED
+          path: android/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: Cognexa-Android-preview

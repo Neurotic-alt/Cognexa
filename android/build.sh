@@ -4,7 +4,9 @@ cd "$(dirname "$0")"
 mkdir -p build/input/java build/input/res/drawable-xxxhdpi
 cp MainActivity.java build/input/java/
 cp ../public/cognexa-512.png build/input/res/drawable-xxxhdpi/cognexa.png
-gradle --no-daemon assembleRelease
+gradle --no-daemon assembleRelease bundleRelease
+unzip -tq build/outputs/bundle/release/*.aab
+sha256sum build/outputs/bundle/release/*.aab
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 tools="$ANDROID_HOME/build-tools/35.0.0"

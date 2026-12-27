@@ -75,6 +75,16 @@ const origin = "http://127.0.0.1:"+proxy.address().port;
     await page.getByText("Scheduled · View planner").first().waitFor();
     await checkWidth("ErrorGraph");
     await capture("errorgraph");
+    if(width===375 && process.env.COGNEXA_SHOTS) {
+      const promo=await context.newPage();
+      await promo.setViewportSize({width:1024,height:500});
+      const shot=await page.screenshot({clip:{x:0,y:0,width:375,height:750}});
+      await promo.setContent(`<body style="margin:0;background:#f8f5ed;color:#35463b;font:600 24px Arial;display:flex;align-items:center;justify-content:center;gap:42px;overflow:hidden">
+        <div style="width:475px">COGNEXA<div style="font:bold 61px/1.09 Georgia;margin:24px 0">Know what to<br>practise next</div>Explore your quiz results with ErrorGraph</div>
+        <img style="width:310px;margin-top:42px;border:7px solid #35463b;border-radius:28px" src="data:image/png;base64,${shot.toString("base64")}"></body>`);
+      await promo.screenshot({path:process.env.COGNEXA_SHOTS+"/feature.png",scale:"css",clip:{x:0,y:0,width:1024,height:500}});
+      await promo.close();
+    }
     await visit("/progress");
     await button("7 days").click();
     await page.getByText(/Daily breakdown/).click();
