@@ -1,3 +1,7 @@
+import {courseQuiz} from "@/lib/local-study";
+import {settingsStore} from "@/lib/data/stores";
+import {useStore} from "@/lib/store";
+import {externalAIAllowed,localNotice} from "@/lib/study-privacy";
 import {ReportAI} from "@/components/app/ReportAI";
 import { adaptive as buildMock } from "@/lib/study-upgrades";
 import { subjectsFor } from "@/lib/preparation";
@@ -137,6 +141,8 @@ function QuizStudio() {
   const [choice, setChoice] = useStudyChoice({ subject: search.subject, topic: search.topic, customSubject: search.customSubject, customTopic: search.customTopic });
   const [localLabel, setLocalLabel] = useState("");
   const [actualDifficulty, setActualDifficulty] = useState<QuizDifficulty>("mixed");
+  const focusPlan=useStore(settingsStore)?.preparation;
+  const ownCards=focusPlan?.cards??[];
   const available = subjectsFor(choice.exam);
   const pool = QUESTION_BANK.filter(q=>available.some(s=>s.id===q.subjectId));
   const [isSurprise, setIsSurprise] = useState(false);
@@ -174,7 +180,7 @@ function QuizStudio() {
   const startPractice = (pool: QuizQuestion[], label: string, retry = false) => {
     if (generationRef.current || !pool.length) return;
     if (!retry) {
-      setQuizMarking(quizMarkingFor(choice.exam, negativeMarking));
+      setQuizMarking(label==="Recall cards"?{correct:1,wrong:0}:quizMarkingFor(choice.exam, negativeMarking));
       setActualDifficulty("mixed");
       setIsSurprise(false);
       setLocalLabel(label);
@@ -189,6 +195,7 @@ function QuizStudio() {
   };
 
   const runAi = async (kind: "ai" | "surprise", topics: QuizTopicInput[], n: number) => {
+    if(!externalAIAllowed()){startPractice(shuffle(pool).slice(0,5),"Sample mix");return;}
     if (generationRef.current) return;
     const scope = accountGeneration();
     generationRef.current = true;
@@ -303,7 +310,7 @@ function QuizStudio() {
     if (!expired && open && !window.confirm("Submit with " + open + " unanswered? These will score zero.")) return;
     submitted.current=true;
     setFocus("all");
-    const exam = getExam(choice.exam).label;
+    const exam = localLabel==="Recall cards"?getExam("general").label:getExam(choice.exam).label;
     // Typed subjects are saved separately so built-in subject stats and revision stay accurate.
     setGraphFocus("");
     const builtIn = questions.filter((q) => !q.subjectLabel);
@@ -319,7 +326,7 @@ function QuizStudio() {
     const typedRows = recordCustomQuiz(questions, answers, {
       difficulty: actualDifficulty,
       exam,
-      level: choice.level,
+      level: localLabel==="Recall cards"?(focusPlan?.term||"Independent study"):choice.level,
       marking: quizMarking,
     });
     const missed = typedRows.find(r=>r.correct<r.total);
@@ -353,6 +360,11 @@ function QuizStudio() {
             <CardTitle>Set up your quiz</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
+            {ownCards.length>0 && <section className="space-y-2 rounded-xl border p-4">
+              <h2 className="font-semibold">Quiz from your cards</h2>
+              <p className="text-sm text-muted-foreground">Use at least two different answers per course. Other cards supply the wrong options.</p>
+              {[...new Set(ownCards.map(c=>c.course))].map(course=><button key={course} className="block max-w-full break-words rounded-lg border px-3 py-2 text-left disabled:opacity-50" disabled={!!loading||!courseQuiz(ownCards,course).length} onClick={()=>startPractice(courseQuiz(shuffle(ownCards),course),"Recall cards")}>Quiz · {course}</button>)}
+            </section>}
             {search.surprise && <Button variant="hero" disabled={!!loading} onClick={()=>{
               void navigate({ search: {}, replace: true });
               surprise();
@@ -366,7 +378,7 @@ function QuizStudio() {
                     {[30,60,90,120,180,240].map(n=><option key={n} value={n}>{n} seconds</option>)}
                   </select>
                 </label>
-                <p className="text-xs text-muted-foreground">Choose a practice set or generate exam questions below. Your timer starts when questions appear. Answers are marked on submission or when time runs out. Stay on this page. Practice timings are adjustable.</p>
+                <p className="text-xs text-muted-foreground">Choose a practice set below. Your timer starts when questions appear. Answers are marked on submission or when time runs out. Stay on this page. Practice timings are adjustable.</p>
               </>}
             </section>
             {!sourcePaths.length && <section className="space-y-3 rounded-xl border bg-gradient-soft p-4">
@@ -455,7 +467,7 @@ function QuizStudio() {
             )}
             </fieldset>
             <div className="flex flex-wrap gap-2">
-              <Button variant="hero" size="lg" onClick={generate} disabled={loading !== null}>
+              <Button variant="hero" size="lg" onClick={generate} disabled={!externalAIAllowed() || loading !== null}>
                 {loading === "ai" ? <Loader2 className="animate-spin" /> : <Sparkles />} Generate AI quiz
               </Button>
               <Button variant="soft" size="lg" onClick={surprise} disabled={loading !== null}>
@@ -464,8 +476,7 @@ function QuizStudio() {
             </div>
             {loading && <p role="status" className="text-sm text-primary-glow">Generating questions · {generationProgress}/{loading === "surprise" ? SURPRISE_QUESTION_COUNT : count}</p>}
             <p className="text-xs text-muted-foreground">
-              Surprise me asks AI for a {SURPRISE_QUESTION_COUNT}-question mix from topics that are due
-              for revision or need more practice, plus a few stretch questions.
+              {localNotice}
             </p>
           </CardContent>
         </Card>

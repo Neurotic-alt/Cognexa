@@ -1,3 +1,4 @@
+import {externalAIAllowed} from "./study-privacy";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -38,6 +39,7 @@ export const askTutorFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => tutorInputSchema.parse(data))
   .handler(async ({ data }): Promise<AskTutorResult> => {
+    if(!externalAIAllowed())return {ok:false,error:"unavailable"};
     const { askTutor } = await import("./tutor.server");
     const subjectName =
       SUBJECTS.find((s) => s.id === data.subjectId)?.name ?? (data.subjectName || "General studies");

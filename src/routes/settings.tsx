@@ -1,5 +1,6 @@
+import {expireChats} from "@/lib/study-privacy";
 import {AccountPrivacy} from "@/components/app/AccountPrivacy";
-import { initialPlan, PlanFields } from "@/components/app/Preparation";
+import { initialPlan, PlanFields, validFocus } from "@/components/app/Preparation";
 import { useSyncStatus, retryFailedSaves, signOutStudent } from "@/lib/data/cloud-sync";
 import { allChatStore, tasksStore, examsStore, quizAttemptsStore, customQuizAttemptsStore } from "@/lib/data/stores";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -103,10 +104,14 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
 
   const save = (e: FormEvent) => {
     e.preventDefault();
+    if(!validFocus(form.preparation)){toast.error("Enter a subject or programme and its courses.");return;}
     const name = form.name.trim().slice(0, 40);
     if (initial.saveChatHistory && !form.saveChatHistory && allChatStore.get().length &&
       !window.confirm("Turn off history and clear saved Companion messages across all profiles?")) return;
+    if(form.saveChatHistory && form.retentionMonths && form.retentionMonths!==initial.retentionMonths &&
+      !window.confirm("Apply this chat expiry across all profiles? Older dated messages may be permanently removed."))return;
     settingsStore.set(() => ({ ...form, name }));
+    if(form.saveChatHistory && form.retentionMonths)allChatStore.set(rows=>expireChats(rows,form.retentionMonths,new Date()));
     if (!form.saveChatHistory) allChatStore.set(() => []);
     setForm({ ...form, name });
     if (hasStorageWarning()) toast.warning("Browser storage unavailable. Check your sync status.");
@@ -243,6 +248,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
             }}>Retry saves</Button>}
             <Button type="button" variant="outline" onClick={() => {
               const data = {
+                profiles:[initial.preparation,...(initial.examProfiles??[]).map(p=>p.plan)].filter(Boolean),
                 exportedAt: new Date().toISOString(),
                 tasks: tasksStore.get().filter(t => !t.id.startsWith("demo_")),
                 exams: examsStore.get().filter(e => !e.id.startsWith("demo_")),
@@ -257,13 +263,29 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
               setTimeout(() => URL.revokeObjectURL(url), 10000);
             }}>Download progress</Button>
           </div>
-          <p className="text-xs text-muted-foreground">The JSON export includes tasks, exams and quiz results. Chats and files stay private.</p>
+          <p className="text-xs text-muted-foreground">The JSON export includes all study plans and recall cards, plus this profile’s tasks, exams and quiz results. Chats and files stay private.</p>
         </div>
       </Section>
 
       <Section icon={<ShieldCheck />} title="Privacy">
         <div className="space-y-5">
           <AccountPrivacy dirty={dirty}/>
+          <div className="space-y-3 rounded-xl border p-4 text-sm">
+            <h3 className="font-semibold">Your data choices</h3>
+            <label className="block">Saved chat history across all profiles
+              <select className="mt-1 block w-full rounded-lg border bg-background p-2" value={form.retentionMonths??0} onChange={e=>set("retentionMonths",Number(e.target.value))}>
+                <option value={0}>Keep until I clear it</option>{[3,6,12].map(n=><option key={n} value={n}>{n} months</option>)}
+              </select>
+            </label>
+            <p>Expiry runs when you open Cognexa or save these settings. Undated messages start their clock when expiry is enabled.</p>
+            <label className="block">Review my account after inactivity
+              <select className="mt-1 block w-full rounded-lg border bg-background p-2" value={form.reviewAfter??0} onChange={e=>setForm({...form,reviewAfter:Number(e.target.value),lastVisit:new Date().toISOString(),reviewPending:false})}>
+                <option value={0}>No reminder</option>{[3,6,12].map(n=><option key={n} value={n}>{n} months</option>)}
+              </select>
+            </label>
+            <p>On your next visit after that interval, the dashboard will remind you to review your account. Deletion always needs your confirmation.</p>
+            <p><strong>AI training is off.</strong> Cognexa does not train models on your chats, study files or recall cards. Live AI requests are paused.</p>
+          </div>
           <SwitchRow
             id="analytics"
             label="Share anonymous usage data"

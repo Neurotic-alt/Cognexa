@@ -108,7 +108,12 @@ export interface ActivityEvent {
   taskId?: string;
 }
 
+export interface RecallCard {id:string;course:string;question:string;answer:string;due:string;streak:number}
 export interface StudentSettings {
+  retentionMonths?: number;
+  reviewAfter?: number;
+  reviewPending?: boolean;
+  lastVisit?: string;
   originalGoal?: string;
   extraChapters?: Record<string,Array<{name:string;subjectId:SubjectId}>>;
   completedChapters?: Record<string,string[]>;
@@ -119,7 +124,11 @@ export interface StudentSettings {
     sessionLengthMin: number;
   }>;
   preparation?: {
-    goal: "school" | "boards" | "jee" | "jee-advanced" | "neet" | "cuet" | "sat" | "act" | "other";
+    goal: "school" | "boards" | "jee" | "jee-advanced" | "neet" | "cuet" | "sat" | "act" | "other" | "university" | "subject";
+    programme?:string;
+    term?:string;
+    courses?:string;
+    cards?:RecallCard[];
     board: string;
     includeBoards: boolean;
     examDate: string;

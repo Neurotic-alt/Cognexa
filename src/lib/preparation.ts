@@ -6,7 +6,7 @@ import { revisionDue, weakAreas } from "./learning";
 export type Prep = NonNullable<StudentSettings["preparation"]>;
 export const goals = {
   school: "School exams", boards: "Board exams", jee: "JEE Main",
-  "jee-advanced": "JEE Advanced", neet: "NEET", cuet: "CUET", sat: "SAT", act: "ACT", other: "Other"
+  "jee-advanced": "JEE Advanced", neet: "NEET", cuet: "CUET", sat: "SAT", act: "ACT", university:"University", subject:"Single subject", other: "Other"
 };
 export const levels = ["Class 8","Class 9","Class 10","Class 11","Class 12","Dropper / Repeat year"];
 export const boards = ["CBSE","ICSE","Maharashtra State Board","Other State Board","IB","IGCSE","Other"];

@@ -1,3 +1,5 @@
+import {localLookup} from "@/lib/local-study";
+import {externalAIAllowed,localNotice} from "@/lib/study-privacy";
 import {ReportAI} from "@/components/app/ReportAI";
 import { weeklyPrompt } from "@/lib/revision-plan";
 import { tasksStore, quizAttemptsStore } from "@/lib/data/stores";
@@ -156,6 +158,17 @@ function CompanionPage() {
   };
 
   const send = async (text: string, sendMode: CompanionMode = mode, given?: SendTarget) => {
+    if(!externalAIAllowed()){
+      if(selectedMaterials.length){toast.info("File analysis is paused. Deselect files to search your study library.");return;}
+      const query=text.trim();
+      if(!query)return;
+      const matches=localLookup(query,settingsStore.get().preparation?.cards??[]);
+      const now=new Date().toISOString();
+      const response=matches.map(m=>m.source+" · "+m.topic+"\n"+m.prompt+(sendMode==="practice"?"":"\n"+m.detail)).join("\n\n") || "No matching cards or examples. Try a topic such as algebra, or save your own recall cards in a University or Single subject profile.";
+      const first=newId("m"),second=newId("m");
+      setMessages(history=>[...history,{id:first,createdAt:now,role:"student",text:query},{id:second,createdAt:now,role:"companion",text:response,library:true}]);
+      setInput("");return;
+    }
     const trimmed = text.trim();
     if (uploadBusy || pendingRef.current || (!trimmed && sendMode !== "practice" && !selectedMaterials.length)) return;
     const target = given ?? currentTarget();
@@ -173,7 +186,7 @@ function CompanionPage() {
     const turn = previous.filter((m) => m.role === "companion").length;
     setMessages((prev) => [
       ...prev,
-      { id: newId("m"), role: "student", text: studentText, mode: sendMode, materialPaths: selectedMaterials, ...labels },
+      { id: newId("m"), createdAt:new Date().toISOString(), role: "student", text: studentText, mode: sendMode, materialPaths: selectedMaterials, ...labels },
     ]);
     logCompanionQuestion();
     setInput("");
@@ -234,7 +247,7 @@ function CompanionPage() {
       }
       reply = sample();
     }
-    setMessages((prev) => [...prev, { id: newId("m"), ...reply }]);
+    setMessages((prev) => [...prev, { id: newId("m"), createdAt:new Date().toISOString(), ...reply }]);
     pendingRef.current = false;
     setPending(false);
   };
@@ -277,7 +290,7 @@ function CompanionPage() {
   return (
     <>
       <PageHeader
-        title="AI Study Companion"
+        title="Study Companion"
         description="Choose a subject and a mode, then ask your question."
         actions={
           messages.length > 0 && (
@@ -294,8 +307,7 @@ function CompanionPage() {
       >
         <Info className="mt-0.5 size-4 shrink-0 text-primary-glow" />
         <p className="text-muted-foreground">
-          <span className="font-medium text-foreground">Powered by Gemini AI.</span> Answers can
-          contain mistakes — check important facts against your notes or ask your teacher.
+          <span className="font-medium text-foreground">Study library</span> · Search your saved cards and sample explanations. Saved searches follow your chat history settings. {localNotice}
         </p>
       </div>
 
@@ -306,7 +318,7 @@ function CompanionPage() {
             if(!prompt){toast.info("Complete a task or a subject quiz this week to start your report.");return;}
             setInput(prompt);
           }}>Prepare weekly report</Button>
-          <p className="text-xs text-muted-foreground">Review your last seven days of task and quiz totals, then send to generate your AI report. Sign-in required for live AI.</p>
+          <p className="text-xs text-muted-foreground">Review your last seven days of task and quiz totals. You can copy this draft for your own review.</p>
           <MaterialPanel selected={selectedMaterials} onSelect={setSelectedMaterials} onAction={prompt => void send(prompt, "explain")} disabled={pending || uploadBusy} onBusy={setUploadBusy} />
           <div className="space-y-2">
             <label htmlFor="explanation-depth" className="text-xs font-medium text-muted-foreground">Explanation depth</label>
@@ -465,7 +477,7 @@ function CompanionPage() {
                 }}
                 rows={1}
                 placeholder={
-                  selectedMaterials.length ? "Ask about this page or your selected notes…" : mode === "practice"
+                  !externalAIAllowed() ? "Search your cards and sample questions…" : selectedMaterials.length ? "Ask about this page or your selected notes…" : mode === "practice"
                     ? "Name a topic to be tested on, or just press send…"
                     : "Type or paste what you're studying…"
                 }
@@ -517,7 +529,7 @@ function Message({
       </span>
       <div className="min-w-0 max-w-[90%] rounded-2xl rounded-tl-md bg-surface px-4 py-3">
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          {message.isDemo ? (
+          {message.library ? <span className="font-medium">Library results</span> : message.isDemo ? (
             <DemoBadge label="Sample response" />
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary-glow">
@@ -542,7 +554,7 @@ function Message({
             again in a moment.
           </p>
         )}
-        <RichText text={message.text} />
+        {message.library?<p className="whitespace-pre-wrap break-words">{message.text}</p>:<RichText text={message.text} />}
         <button type="button" className="mt-2 rounded-lg border px-3 py-2 text-xs hover:bg-card"
           onClick={async () => {
             try {
@@ -552,7 +564,7 @@ function Message({
               toast.error("Select the answer and copy it manually.");
             }
           }}>Copy answer</button>
-        {!message.isDemo && <ReportAI source="Companion" content={[message.text,message.practice?.prompt].filter(Boolean).join(" ")}/>} 
+        {!message.library && !message.isDemo && <ReportAI source="Companion" content={[message.text,message.practice?.prompt].filter(Boolean).join(" ")}/>} 
         {message.practice && <PracticeCard question={message.practice} />}
         {practice && (
           <Link
