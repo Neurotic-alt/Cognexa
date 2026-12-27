@@ -1,3 +1,4 @@
+import { adaptive as buildMock } from "@/lib/study-upgrades";
 import { subjectsFor } from "@/lib/preparation";
 import { ReviewDeck } from "@/components/app/ReviewDeck";
 import { numericalPractice, reorderOptions, shuffle } from "@/lib/practice";
@@ -392,6 +393,14 @@ function QuizStudio() {
               </div>
             </section>}
             <fieldset disabled={!!loading} className="min-w-0 space-y-5">
+            {!sourcePaths.length && <div className="rounded-xl border p-4">
+              <Button disabled={!!loading || !pool.length} onClick={()=>{
+                const history=quizAttemptsStore.get().filter(r=>!r.exam || r.exam===getExam(choice.exam).label);
+                setTimed(true);
+                startPractice(buildMock(shuffle(pool),history),"Adaptive mock");
+              }}>Start adaptive mock</Button>
+              <p className="mt-2 text-sm text-muted-foreground">10 timed sample questions for your selected exam. Up to six slots prioritise missed topics. Starts mixed if there’s no matching history.</p>
+            </div>}
             <StudyContextFields choice={choice} onChange={setChoice} />
             {sourcePaths.length > 0 && <p className="text-sm text-primary-glow">Quiz from your selected study materials</p>}
             <div className="flex items-center justify-between gap-3"><span className="text-sm">Adaptive difficulty</span><Switch checked={adaptive} onCheckedChange={setAdaptive} aria-label="Adaptive difficulty" /></div>

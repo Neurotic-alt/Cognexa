@@ -48,6 +48,7 @@ import { EXPLANATION_MODES, type ExplanationMode } from "@/lib/tutor-prompt";
 import { cn } from "@/lib/utils";
 
 interface CompanionSearch {
+  weekly?: string;
   prompt?: string;
   mode?: CompanionMode;
   subject?: SubjectId;
@@ -71,6 +72,7 @@ export const Route = createFileRoute("/companion")({
     const subject = search["subject"];
     const customSubject = search["customSubject"];
     return {
+      ...(search["weekly"]==="yes"?{weekly:"yes"}:{}),
       ...(typeof prompt === "string" && prompt.trim() ? { prompt: prompt.slice(0, 300) } : {}),
       ...(isCompanionMode(mode) ? { mode } : {}),
       ...(isSubjectId(subject) ? { subject } : {}),
@@ -246,7 +248,10 @@ function CompanionPage() {
   useEffect(() => {
     if (handledSearch.current) return;
     handledSearch.current = true;
-    if (search.prompt) {
+    if (search.weekly) {
+      setInput(weeklyPrompt(settingsStore.get(),new Date(),tasksStore.get(),quizAttemptsStore.get()));
+      void navigate({ search: {}, replace: true });
+    } else if (search.prompt) {
       // A shared link may prefill a draft but must not spend AI credits on page load.
       setInput(search.prompt);
       void navigate({ search: {}, replace: true });

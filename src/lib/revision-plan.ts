@@ -51,10 +51,15 @@ export function revisionPlan(s:StudentSettings, today:Date, tasks:StudyTask[], a
 export function weeklyPrompt(s:StudentSettings, today:Date, tasks:StudyTask[], rows:QuizAttempt[]) {
   const start=toISODate(addDays(today,-6)), end=toISODate(today);
   const done=tasks.filter(t=>t.done && !t.id.startsWith("demo_") && t.date>=start && t.date<=end);
+  const tags=new Map<string,number>();
+  let wrong=0, skipped=0;
   const stats=new Map<string,{correct:number;total:number}>();
   for(const a of rows) {
     const when=new Date(a.takenAt);
     if(a.isDemo || !Number.isFinite(+when) || toISODate(when)<start || toISODate(when)>end) continue;
+    if(a.reflection)tags.set(a.reflection,(tags.get(a.reflection)??0)+1);
+    wrong+=a.wrong??0;
+    skipped+=a.skipped??0;
     const row=stats.get(a.subjectId)??{correct:0,total:0};
     row.correct+=a.correct;row.total+=a.total;stats.set(a.subjectId,row);
   }
@@ -62,5 +67,6 @@ export function weeklyPrompt(s:StudentSettings, today:Date, tasks:StudyTask[], r
   return "Write my weekly performance report for "+(s.preparation ? goals[s.preparation.goal] : "school")+
     ". Last 7 days: "+done.length+" planned tasks completed, "+done.reduce((n,t)=>n+t.durationMin,0)+
     " scheduled minutes completed. Built-in quiz scores: "+([...stats].map(([id,v])=>id+" "+v.correct+"/"+v.total).join(", ")||"none")+
-    ". Use only these figures. Identify strengths, gaps and three concrete next steps. Mention limited evidence.";
+    ". Recorded wrong "+wrong+", skipped "+skipped+". Self-reported reasons: "+([...tags].map(([k,v])=>k+" "+v).join(", ")||"none")+
+    ". Give a seven-day revision schedule. Distinguish reported causes from guesses. Use only these figures. Identify strengths, gaps and three concrete next steps. Mention limited evidence.";
 }

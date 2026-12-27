@@ -1,3 +1,4 @@
+import { connections } from "@/lib/study-upgrades";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { addDays } from "date-fns";
@@ -48,13 +49,13 @@ export function ErrorGraph({focus}:{focus:string|undefined}) {
           </button>)}
         </div>
       </section>
-      <Detail key={active.last.id} node={active}/>
+      <Detail key={active.last.id} node={active} nodes={nodes} select={select}/>
     </div>}
   </>;
 }
 
 const reasons = ["Concept gap","Calculation","Misread","Time pressure"] as const;
-function Detail({node:n}:{node:Node}) {
+function Detail({node:n,nodes,select}:{node:Node;nodes:Node[];select:(key:string)=>void}) {
   const [answer, choose] = useState<number>();
   const [category, setCategory] = useState(n.subjectId ?? "");
   const tasks = useStore(tasksStore);
@@ -71,6 +72,10 @@ function Detail({node:n}:{node:Node}) {
   const check = n.check;
   const subject = n.subjectId ? {subject:n.subjectId} : {customSubject:n.subject};
   const topicId = "topicId" in n.last ? n.last.topicId : "";
+  const edge=connections[topicId];
+  const linked=SUBJECTS.find(s=>s.topics.some(t=>t.id===edge?.[0]));
+  const target=linked?.topics.find(t=>t.id===edge?.[0]);
+  const existing=nodes.find(other=>"topicId" in other.last && other.last.topicId===target?.id);
   const preset = SUBJECTS.find(s=>s.id===n.subjectId)?.topics.some(t=>t.id===topicId);
   const prompt = "Help me review "+n.topic+". "+(reason?"I marked "+reason+". ":"")+(check?"Check my understanding of "+check[0]+". ":"")+"Ask one diagnostic question before explaining.";
   return <section className="surface-card min-w-0 break-words p-4 sm:p-6">
@@ -88,6 +93,15 @@ function Detail({node:n}:{node:Node}) {
       <p className="text-sm text-muted-foreground">Tag that attempt. Counts include your earlier tags for this topic.</p>
       <div className="mt-3 flex flex-wrap gap-2">{reasons.map(r=><button className={pill} key={r} aria-pressed={reason===r} onClick={()=>tag(r)}>{r} · {n.misses.filter(m=>m.reflection===r).length}</button>)}</div>
     </div>
+    {edge && linked && target && <div className="mb-5 border-l-2 border-primary pl-4">
+      <h3 className="font-semibold">{n.topic} → {target.name}</h3>
+      <p className="my-2 text-sm">{edge[1]}</p>
+      <div className="flex flex-wrap gap-2">
+        {existing && <button className={pill} onClick={()=>select(existing.key)}>View linked results · {existing.latest.correct}/{existing.latest.total}</button>}
+        <Link className={pill} to="/quiz" search={{subject:linked.id,topic:target.id,count:5}}>Practise {target.name}</Link>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">Suggested connection based on the topic. A missed answer alone can’t establish the cause.</p>
+    </div>}
     {check && <div className="mb-5 rounded-xl border p-4">
       <h3 className="font-semibold">Foundation check · {check[0]}</h3>
       <p className="text-sm text-muted-foreground">A possible connection. This check won’t change your quiz score.</p>

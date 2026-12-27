@@ -24,6 +24,7 @@ if (!process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] && !fileEnv["VITE_SUPABASE_PUB
   process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] = PUBLIC_BACKEND_KEY;
 }
 
+process.env["VITE_COGNEXA_RELEASE"] = String(Date.now());
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
