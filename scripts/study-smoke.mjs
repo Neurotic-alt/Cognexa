@@ -160,12 +160,17 @@ const origin = "http://127.0.0.1:4173";
       console.log("Installability",JSON.stringify(installabilityErrors));
       assert.deepEqual(installabilityErrors,[]);
       await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
-      await page.context().setOffline(true);
+      // Force a network failure inside the worker even if Chrome has a cached planner page.
+      const routeURL=origin+"/planner?offline-test=1";
+      const failWorker=route=>route.request().serviceWorker()
+        ? route.abort("internetdisconnected") : route.continue();
+      await context.route(routeURL,failWorker);
       try {
-        await page.goto(origin+"/planner",{waitUntil:"domcontentloaded"});
+        await page.goto(routeURL,{waitUntil:"domcontentloaded"});
         await page.getByText(/Reconnect to open/).waitFor();
-      } finally { await page.context().setOffline(false); }
+      } finally { await context.unroute(routeURL,failWorker); }
       await page.getByRole("link",{name:"Try again"}).click();
+      await page.getByText(/Reconnect to open/).waitFor({state:"hidden"});
       await page.getByRole("heading",{level:1}).first().waitFor();
       assert.equal(await page.getByText(/Reconnect to open/).count(),0);
       console.log("Offline recovery passed");
