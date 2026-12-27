@@ -75,10 +75,10 @@ export function StudyPulse({settings,today,rows,tasks,exams}:{settings:StudentSe
     <p className="text-xs text-muted-foreground">Practice accuracy across your latest 10 topic attempts per subject. Scores start at five questions and don’t predict exam marks.</p>
     <details className="border-t pt-3"><summary className="cursor-pointer font-medium">Study reminders · {items.length} due or coming up</summary>
       <ul className="my-3 max-h-48 overflow-auto text-sm">{items.map((i,k)=><li key={k} className="break-words py-1">{i.date} · {i.kind} · {i.title}</li>)}</ul>
-      <p className="text-sm text-muted-foreground">One device alert per day when you open this dashboard with reviews due or an exam within seven days. Import the calendar for 8 am reminders outside Cognexa. Future exams get a day’s notice. Calendar copies won’t update automatically.</p>
+      <p className="text-sm text-muted-foreground">One device alert per day when you open this dashboard with reviews due or an exam within seven days. Import the calendar for 8 am reminders outside Cognexa. Today’s late reminders use the next five minutes. Exams get a day’s notice when possible. Calendar copies won’t update automatically.</p>
       <div className="mt-3 flex flex-wrap gap-4 text-sm">
         <button className="underline" onClick={toggle}>{enabled?"Disable device alerts":"Enable device alerts"}</button>
-        {!!items.length && <a className="underline" download="cognexa.ics" href={"data:text/calendar;charset=utf-8,"+encodeURIComponent(calendar(items,today))}>Download calendar reminders</a>}
+        {!!items.length && <a className="underline" download="cognexa.ics" href="#" onClick={e=>{e.currentTarget.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(calendar(items,new Date()))}}>Download calendar reminders</a>}
         <Link className="underline" to="/planner">Open planner</Link>
       </div><p role="status">{message}</p>
     </details>

@@ -64,8 +64,11 @@ export function calendar(items:ReturnType<typeof alerts>,now:Date){
   const stamp=now.toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";
   return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Cognexa//Study//EN",...items.flatMap((item,i)=>{
     const day=item.date.replaceAll("-","");
+    const later=new Date(now.getTime()+5*60000);
+    const sameDay=item.date===toISODate(now);
+    const start=sameDay && (later.getHours()>=8 || toISODate(later)!==item.date) ? toISODate(later).replaceAll("-","")+"T"+String(later.getHours()).padStart(2,"0")+String(later.getMinutes()).padStart(2,"0")+"00" : day+"T080000";
     return ["BEGIN:VEVENT","UID:"+stamp+"-"+i+"@cognexaai.lovable.app","DTSTAMP:"+stamp,
-      "DTSTART:"+day+"T080000","DURATION:PT15M","SUMMARY:Cognexa "+item.kind+" reminder",
-      "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Check Cognexa",item.kind==="Exam"&&item.date>toISODate(now)?"TRIGGER:-P1D":"TRIGGER:PT0M","END:VALARM","END:VEVENT"];
+      "DTSTART:"+start,"DURATION:PT15M","SUMMARY:Cognexa "+item.kind+" reminder",
+      "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Check Cognexa",item.kind==="Exam"&&item.date>toISODate(now) && (item.date>toISODate(addDays(now,1)) || now.getHours()<8)?"TRIGGER:-P1D":"TRIGGER:PT0M","END:VALARM","END:VEVENT"];
   }),"END:VCALENDAR",""].join("\r\n");
 }
