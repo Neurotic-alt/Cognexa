@@ -1,3 +1,4 @@
+import {canRefresh} from "../account-checks";
 import { useSyncExternalStore } from "react";
 import { backend } from "./backend";
 import type { Json } from "@/integrations/supabase/types";
@@ -165,6 +166,7 @@ function queueSave(key: string, data: Json = valueFor(key)) {
   const uid = userId;
   if (!uid) return;
   const id = jobId(uid, key);
+  mutations++;
   const revision = (revisions.get(id) ?? 0) + 1;
   failed.delete(id);
   revisions.set(id, revision);
@@ -249,6 +251,30 @@ export function watchCompanion() {
   return close;
 }
 
+let mutations=0;
+let refreshing=false;
+async function refreshDashboard(){
+  const uid=userId, session=generation, start=mutations;
+  if(!uid || refreshing || document.hidden || location.pathname!=="/" || !navigator.onLine || status.state!=="saved" || busy() || failed.size)return;
+  const db=backend();
+  if(!db)return;
+  refreshing=true;
+  try{
+    const {data,error}=await db.from("student_data").select("key, data").eq("user_id",uid);
+    if(error || !data || uid!==userId || generation!==session || location.pathname!=="/" ||
+      !canRefresh(start,mutations,busy(),failed.size>0))return;
+    const remote=new Map(data.map(row=>[row.key,row.data]));
+    applyingRemote=true;
+    try{
+      for(const [key,store] of Object.entries(SYNCED)){
+        if(!remote.has(key))continue;
+        const value=key==="companion-chat" && !settingsStore.get().saveChatHistory ? [] : remote.get(key);
+        if(JSON.stringify(store.get())!==JSON.stringify(value))store.set(()=>value);
+      }
+    }finally{applyingRemote=false}
+  }catch{/* Retain the local snapshot during network failures. */}
+  finally{refreshing=false}
+}
 function subscribeToStores() {
   unsubscribers = Object.entries(SYNCED).map(([key, store]) =>
     store.subscribe(() => {
@@ -257,6 +283,14 @@ function subscribeToStores() {
   );
   if (typeof window !== "undefined") {
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("focus",refreshDashboard);
+    window.addEventListener("online",refreshDashboard);
+    const poll=window.setInterval(refreshDashboard,60000);
+    unsubscribers.push(()=>{
+      window.clearInterval(poll);
+      window.removeEventListener("focus",refreshDashboard);
+      window.removeEventListener("online",refreshDashboard);
+    });
     window.addEventListener("online", retryFailedSaves);
   }
 }
@@ -270,9 +304,13 @@ function flushAll(): Promise<void[]> {
 }
 
 /** Saves anything still waiting, then signs out and drops the account's in-memory data. */
-export async function signOutStudent() {
+export async function signOutStudent(discardFailed=false) {
   const signingOutUser = userId;
+  const session=generation;
+  const deadline=Date.now()+10000;
   await flushAll();
+  while(busy() && session===generation && Date.now()<deadline)await wait(100);
+  if(session!==generation || busy() || (!discardFailed && failed.size))throw new Error("Saves still outstanding");
   const db = backend();
   if (db) {
       const result = await db.auth.signOut();

@@ -26,6 +26,15 @@ Guest practice saves on this device. Sign in for account sync and live AI featur
 - [Public issue tracker](https://github.com/Neurotic-alt/Cognexa/issues) for reproducible defects only. Include device, version, steps and expected behaviour. Never post account details, study files or screenshots with names.
 - Provide a monitored private support channel for student data requests before launch.
 
+## Public links for review
+
+- [Privacy policy](https://cognexaai.lovable.app/privacy.html)
+- [Terms of use](https://cognexaai.lovable.app/terms.html)
+- [Account deletion](https://cognexaai.lovable.app/delete-account.html)
+- [Private signing instructions](../android/README.md)
+
+Review provider retention, test support inbox delivery and run a deletion rehearsal with a disposable account before submitting. Confirm removal from Storage, student_data and Auth. Test a second session after sign-out and after token expiry.
+
 ## Release gates
 
 1. Confirm the publishing entity, support address and target audience. Review age suitability, content rating, ads declaration, AI reporting controls and reviewer access in Play Console.

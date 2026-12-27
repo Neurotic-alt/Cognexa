@@ -1,3 +1,4 @@
+import {AccountPrivacy} from "@/components/app/AccountPrivacy";
 import { initialPlan, PlanFields } from "@/components/app/Preparation";
 import { useSyncStatus, retryFailedSaves, signOutStudent } from "@/lib/data/cloud-sync";
 import { allChatStore, tasksStore, examsStore, quizAttemptsStore, customQuizAttemptsStore } from "@/lib/data/stores";
@@ -235,7 +236,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
               <Button type="button" variant="outline" disabled={sync.state === "loading" || sync.state === "saving"}
                 onClick={async () => {
                   if ((dirty || sync.state === "error") && !window.confirm("Unsaved changes may be lost. Sign out anyway?")) return;
-                  try { await signOutStudent(); } catch { toast.error("Sign-out failed. Try again."); }
+                  try { await signOutStudent(sync.state === 'error'); } catch { toast.error("Sign-out failed. Try again."); }
                 }}>Sign out</Button>}
             {sync.state === "error" && <Button type="button" onClick={() => {
               if (!retryFailedSaves()) toast.info("Account load failed. Reconnect and reload before making changes.");
@@ -262,6 +263,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
 
       <Section icon={<ShieldCheck />} title="Privacy">
         <div className="space-y-5">
+          <AccountPrivacy dirty={dirty}/>
           <SwitchRow
             id="analytics"
             label="Share anonymous usage data"

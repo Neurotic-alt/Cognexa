@@ -7,3 +7,7 @@ Run bash android/build.sh with Gradle 8.11.1, Java 17, Android SDK 36 and build 
 The Android preview workflow also produces an **unsigned** API 36 bundle at `build/outputs/bundle/release/`. The bundle is for production signing and internal testing only. A preview APK cannot update an installation with another signing key. Existing installations can use web improvements without reinstalling.
 
 See [launch checklist](../docs/launch.md) for signing and device checks.
+
+## Signing a Play upload
+
+Keep the upload keystore outside the repository and backed up privately. On a trusted machine with a JDK and Bash, use `bash android/sign-bundle.sh unsigned.aab /private/path/upload.p12 upload /private/path/signed.aab` with the actual alias and paths. Enter the password at the local prompt. Compare the printed certificate with the upload certificate in Play Console. Use the Play **app signing** certificate for website verification. CI validates signing with a temporary identity and deletes that signed test bundle.

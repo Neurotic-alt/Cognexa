@@ -76,6 +76,7 @@ export function WelcomeGate({ children }: { children: ReactNode }) {
           <Button asChild size="lg" variant="outline"><a href="/auth?mode=sign-up">Create Account</a></Button>
           <Button size="lg" variant="ghost" onClick={guest}>Continue as Guest</Button>
         </div>
+        <p className="mt-4 flex flex-wrap justify-center gap-3 text-xs underline"><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of use</a><a href="/delete-account.html">Delete account</a></p>
         <p className="mt-6 text-xs text-muted-foreground">
           Guests keep progress in this browser only. Sign in to save progress, chats and private files.
         </p>
