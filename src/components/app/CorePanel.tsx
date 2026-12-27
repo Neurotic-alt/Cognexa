@@ -63,11 +63,17 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
       <div className="mt-2 grid gap-2 sm:grid-cols-2">{formulas.map(([title,detail])=><details key={title} className="rounded-xl border p-3"><summary className="cursor-pointer font-medium">{title}</summary><p className="mt-2">{detail}</p></details>)}</div>
     </details>
     <details><summary className="cursor-pointer font-medium underline">Advanced maths · try an example</summary>
-      <p className="my-2 text-muted-foreground">Choose an example, edit it, then run Core. Use expanded polynomials with integer coefficients up to degree 12 for calculus. Separate two linear equations with a semicolon.</p>
+      <p className="my-2 text-muted-foreground">Choose an example, edit it, then run Core. Use expanded polynomials with integer coefficients up to degree 12 for calculus. Separate two linear equations with a semicolon. Use ° or rad for angles. Log defaults to base 10. For projectiles, follow the example wording.</p>
       <div className="grid gap-2 sm:grid-cols-2">{[
         ["Quadratic","x^2 - 5x + 6 = 0"],["Simultaneous equations","2x + y = 7; x - y = 2"],
         ["Derivative","differentiate 3x^4 - 2x + 5"],["Definite integral","integrate 3x^2 + 2x from 0 to 2"],
-        ["Indefinite integral","integrate x^3 - 6x"],["Integer powers","(2 + 3)^3 / 5"]
+        ["Indefinite integral","integrate x^3 - 6x"],["Integer powers","(2 + 3)^3 / 5"],
+        ["Integration by parts","integrate (x^4 + 2x) * sin(x)"],
+        ["Chain rule","differentiate ln(3x + 2)"],
+        ["Substitution","integrate cos(5x - 1)"],
+        ["Trigonometry","sin(pi/6)"],
+        ["Logarithms","log_2(1024)"],
+        ["Projectile motion","A ball is launched at 20 m/s at 45 degrees. Find the range. Take g = 10 m/s²"]
       ].map(([title,example])=><button type="button" key={title} disabled={busy} className="rounded-xl border p-3 text-left hover:bg-muted" onClick={()=>{setQuery(example!);show({source:"",text:""})}}><strong>{title}</strong><span className="block">{example}</span></button>)}</div>
     </details>
     <textarea aria-label="Core study prompt" placeholder="Enter an equation or study question" className="block w-full rounded-xl border bg-background p-3 text-base" maxLength={1500} value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);show({source:"",text:""})}}/>
