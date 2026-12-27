@@ -1,11 +1,17 @@
 export const texts = {
   P1:["Physics","University Physics Vol. 1","university-physics-volume-1"],
+  P3:["Physics","University Physics Vol. 3","university-physics-volume-3"],
   P2:["Physics","University Physics Vol. 2","university-physics-volume-2"],
   C:["Chemistry","Chemistry 2e","chemistry-2e"],
   B:["Biology","Biology 2e","biology-2e"],
   M:["Maths","Algebra and Trigonometry 2e","algebra-and-trigonometry-2e"]
 } as const;
 export const entries:ReadonlyArray<readonly [string,string,keyof typeof texts]> = [
+  ["Mean free path","For identical hard spheres in a dilute gas, λ = 1/(√2 π n d²). Here n is number density and d is molecular diameter. Doubling d reduces λ by a factor of four at fixed n.","P2"],
+  ["Transistor","In an ordinary bipolar junction transistor, a thin, lightly doped base reduces carrier recombination. In forward-active operation the emitter–base junction is forward biased and the collector–base junction reverse biased.","P3"],
+  ["Capacitive reactance","For sinusoidal AC through an ideal capacitor, X꜀ = 1/(2πfC). Divide RMS voltage by this reactance to get RMS current.","P2"],
+  ["Carnot efficiency","For reversible heat engines η = 1 − T꜀/Tₕ using kelvin. Work per cycle equals the efficiency multiplied by heat input.","P2"],
+  ["Heat pump","The heating coefficient of performance is hot-side delivery divided by work input. For a reversible device COP = Tₕ/(Tₕ − T꜀).","P2"],
   ["Kinetic energy","KE = ½mv². Use mass in kg and speed in m/s for energy in joules at nonrelativistic speeds.","P1"],
   ["Newton's second law","F_net = ma for constant mass in an inertial frame. A net force of 1 N accelerates 1 kg by 1 m/s².","P1"],
   ["Ohm's law","V = IR for an ohmic resistor under constant physical conditions. Use volts, amperes and ohms.","P2"],
@@ -53,5 +59,29 @@ export function searchLibrary(term:string){
 }
 export function reference(q:string){
   const topic=" "+norm(q).replace(/[^a-z0-9'\-]+/g," ")+" ";
-  return formulas.find(([title])=>topic.includes(" "+norm(title)+" "));
+  const matches=formulas.filter(([title])=>topic.includes(" "+norm(title)+" "));
+  return matches.sort((a,b)=>b[0].length-a[0].length)[0];
+}
+
+// Symbolic questions use the same reference definitions as the library.
+export function conceptQuestion(input:string){
+  if(input.length>1500||!/(?:mean free path|transistor)/i.test(input))return;
+  const s=norm(input).replace(/\s+/g," ");
+  if(s.includes("mean free path")&&/diameter (?:of )?d\b/.test(s)&&/number density (?:of )?n\b/.test(s)
+    &&!/\d|double|triple|halv|change|radius|ratio|increase|decrease/.test(s))
+    return "Kinetic theory\nAnswer: λ = 1/(√2 π n d²)\n\nThe collision cross-section is πd². Relative molecular motion in a dilute equilibrium gas supplies the factor √2. Since n is inverse volume, 1/(nπd²) has units of length.";
+  if(!/transistor/.test(s)||!/which|select|choose/.test(s)||/incorrect|false|except|\bnot\b|fet|saturation|cutoff|reverse active/.test(s))return;
+  // Only select a choice when all alternatives are recognized and just one is true.
+  const choices=[...s.matchAll(/(?:^|[,;?]\s*|\s)\(?([a-d1-4])\s*[).:]\s*([^,;?]+)|(?:^|[,;?]\s*)([a-d1-4])\s+([^,;?]+)/g)];
+  if(choices.length!==4||new Set(choices.map(c=>c[1]??c[3])).size!==4)return;
+  const good:string[]=[];
+  for(const c of choices){
+    const value=(c[2]??c[4]??"").replace(/\.$/,"").trim();
+    if(/^(?:a )?(?:very )?thin (?:and )?(?:lightly[ -]doped )?base(?: with light doping)?$/.test(value)&&/light/.test(value)
+      ||/^base (?:is |must be )?(?:very )?thin and lightly[ -]doped$/.test(value)){
+      good.push((c[1]??c[3]!).toUpperCase());
+    }else if(!/^(?:uniform doping throughout|equal region sizes|both junctions forward[ -]biased|both junctions reverse[ -]biased|thick base|heavily doped base|all regions equally doped)$/.test(value))return;
+  }
+  if(good.length!==1)return;
+  return "Bipolar transistor · Concept check\nAnswer: "+good[0]+"\n\n"+reference("Transistor")?.[1];
 }

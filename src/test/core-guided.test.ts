@@ -92,7 +92,7 @@ it("handles changed units, numbers and negative cases",()=>{
   }
 });
 it("makes each entry discoverable by its title",()=>{
-  expect(entries).toHaveLength(35);
+  expect(entries).toHaveLength(40);
   for(const [title,detail] of entries)expect(reference(title)?.[1],title).toBe(detail);
   expect(searchLibrary("biology osmosis")[0]?.[0]).toBe("Osmosis");
   expect(searchLibrary("center of mass")[0]?.[0]).toBe("Centre of mass");

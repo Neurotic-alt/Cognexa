@@ -1,3 +1,4 @@
+import {conceptQuestion} from "./core-library";
 import {interpretProblem} from "./core-problems";
 
 // Exact fractions. Limit the input and operations before doing any BigInt work.
@@ -78,6 +79,8 @@ export function audit(text:string){
   return notes.length?"Core checked only these arithmetic lines:\n"+notes.join("\n")+"\nOther claims are unverified.":"Unverified answer. Check facts and calculations against your notes.";
 }
 export function solve(input:string){
+  const principle=conceptQuestion(input);
+  if(principle)return principle;
   const problem=interpretProblem(input);
   if(problem)return problem.answer===undefined
     ? "Need more detail · "+problem.topic+"\n"+problem.work

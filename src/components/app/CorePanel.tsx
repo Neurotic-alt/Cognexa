@@ -96,6 +96,8 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
     <details onToggle={e=>{if(e.currentTarget.open)void loadMethods()}}><summary className="cursor-pointer font-medium underline">JEE word problems · try an example</summary>
       <p className="my-2 text-muted-foreground">Choose an example and change the values. Core detects the method and shows its working. Include units on each value. For AP and GP use integer inputs and up to 100 terms. Check the assumptions in the working.</p>
       <div className="grid gap-2">{[
+        ["AC capacitor","Find the RMS current through a 10 μF capacitor on a 100 V, 50 Hz AC source."],
+        ["Heat pump cycle","A Carnot engine with hot side at 800 K and efficiency 0.25 takes 160 J each cycle. All work drives a heat pump with COP 4 and hot side at 320 K. Find work and heat."],
         ["Circuit power","6 Ω and 3 Ω resistors are in parallel across 12 V. Find total power in W."],
         ["Mass to molarity","5.85 g of solute of molar mass 58.5 g/mol makes 500 mL of solution. Find molarity."],
         ["Balance point","A massless 120 cm rod has 2 kg and 4 kg at its ends. Find the center of mass from the 4 kg end in cm."],

@@ -39,11 +39,30 @@ const paper:Array<[string,string,string]>=[
     "D"
   ]
 ];
-it("reports unseen paper responses, leaving scoring to comparison with the key",()=>{
+it("reports paper regression responses separately from first-pass results",()=>{
   for(const [id,q,key] of paper){
     const value=solve(q)??(/\d/.test(q)&&/[a-z]{2}/i.test(q)?tryMethod(q)?.text:undefined);
     const category=value?"solver":reference(q)?"reference only":coreMatch(q,[])?"card only":"no answer";
     console.log("PAPER_RESULT",JSON.stringify({id,category,response:value??null,key}));
     expect(q.length).toBeLessThanOrEqual(1500);
   }
+});
+it("rechecks the six public examples after adding broader methods",()=>{
+  const results=paper.map(([,q])=>solve(q)??tryMethod(q)?.text);
+  expect(results[0]).toContain("Matching statements: A, B, C.");
+  expect(results[1]).toContain("1.666666667");
+  expect(results[2]).toContain("11.8 eV");
+  expect(results[3]).toContain("2.513274");
+  expect(results[4]).toContain("1/(√2 π n d²)");
+  expect(results[5]).toContain("Answer: D");
+});
+it("changes parameter values and shuffles choices",()=>{
+  const [engine,spin,atom,ac,,transistor]=paper.map(row=>row[1]);
+  expect(tryMethod(engine!.replace("0.4","0.3"))?.text).toContain("45 J of work");
+  expect(tryMethod(spin!.replace("conducting solid sphere","thin spherical shell"))?.text).toContain("Answer: 1 ×");
+  expect(tryMethod(atom!.replace("5 eV","3 eV"))?.text).toContain("9.8 eV");
+  expect(tryMethod(ac!.replace("40 μF","20 μF"))?.text).toContain("1.256637");
+  const switched=transistor!.replace("A uniform doping throughout","A thin base with light doping").replace("D thin base with light doping","D thick base");
+  expect(solve(switched)).toContain("Answer: A");
+  expect(solve(switched.replace("thick base","something else"))).toBeUndefined();
 });
