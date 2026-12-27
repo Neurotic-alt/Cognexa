@@ -15,3 +15,6 @@ keytool -genkeypair -keystore "$out/preview.p12" -storepass android -keypass and
 "$tools/apksigner" verify --verbose --print-certs Cognexa-preview.apk
 "$tools/aapt" dump badging Cognexa-preview.apk | grep -E '^(package|launchable-activity|sdkVersion|targetSdkVersion):'
 sha256sum Cognexa-preview.apk
+
+# Exercise the release signing process only against a disposable test identity.
+COGNEXA_STORE_PASSWORD=android bash sign-bundle.sh build/outputs/bundle/release/*.aab "$out/preview.p12" preview "$out/test.aab"

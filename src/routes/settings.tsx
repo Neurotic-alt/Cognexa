@@ -236,7 +236,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
               <Button type="button" variant="outline" disabled={sync.state === "loading" || sync.state === "saving"}
                 onClick={async () => {
                   if ((dirty || sync.state === "error") && !window.confirm("Unsaved changes may be lost. Sign out anyway?")) return;
-                  try { await signOutStudent(); } catch { toast.error("Sign-out failed. Try again."); }
+                  try { await signOutStudent(sync.state === 'error'); } catch { toast.error("Sign-out failed. Try again."); }
                 }}>Sign out</Button>}
             {sync.state === "error" && <Button type="button" onClick={() => {
               if (!retryFailedSaves()) toast.info("Account load failed. Reconnect and reload before making changes.");

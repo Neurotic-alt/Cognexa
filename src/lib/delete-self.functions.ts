@@ -15,6 +15,8 @@ export const deleteSelf=createServerFn({method:"POST"}).middleware([requireSupab
     if(!jwt)return {status:"reauth" as const};
     const verified=await admin.auth.getUser(jwt);
     if(verified.error || verified.data.user?.id!==uid)return {status:"reauth" as const};
+    const owner=await admin.auth.admin.getUserById(uid);
+    if(owner.error || owner.data.user?.id!==uid)throw new Error("Could not verify account.");
     const bucket=admin.storage.from(MATERIAL_BUCKET);
     const files=await bucket.list(uid,{limit:1000});
     if(files.error || !files.data || files.data.length===1000)throw new Error("Unable to verify files.");

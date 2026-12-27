@@ -304,11 +304,10 @@ function flushAll(): Promise<void[]> {
 }
 
 /** Saves anything still waiting, then signs out and drops the account's in-memory data. */
-export async function signOutStudent() {
+export async function signOutStudent(discardFailed=false) {
   const signingOutUser = userId;
   const session=generation;
   const deadline=Date.now()+10000;
-  const discardFailed=failed.size>0;
   await flushAll();
   while(busy() && session===generation && Date.now()<deadline)await wait(100);
   if(session!==generation || busy() || (!discardFailed && failed.size))throw new Error("Saves still outstanding");

@@ -1,3 +1,4 @@
+import {toast} from "sonner";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Network,
@@ -117,7 +118,7 @@ function AccountBox({ collapsed, onNavigate }: { collapsed: boolean; onNavigate:
         </li>
       )}
       <SidebarMenuItem>
-        <SidebarMenuButton tooltip="Sign out" className="h-10 rounded-lg" onClick={() => void signOutStudent()}>
+        <SidebarMenuButton tooltip="Sign out" className="h-10 rounded-lg" onClick={() => void signOutStudent().catch(()=>toast.error('Could not sign out. Check saves in Settings and retry.'))}>
           <LogOut />
           <span>Sign out</span>
         </SidebarMenuButton>
