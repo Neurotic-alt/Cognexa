@@ -24,3 +24,20 @@ export function courseQuiz(cards:RecallCard[],course:string):QuizQuestion[]{
     answerIndex:0,explanation:card.answer
   }));
 }
+
+// Keep the explicit library search broad. For Companion answers and AI context,
+// require shared subject words rather than a substring or a number.
+const filler = new Set(("what which where when why how who this that these those like find from into with give use using two one three show tell help solve calculate evaluate explain only number many value answer please problem question total between assume given maximum minimum each when does are was were and the can for has have had will would should could not about its get").split(" "));
+function keywords(text:string) {
+  return [...new Set(text.toLowerCase().match(/[\p{L}]{3,}/gu)??[])].filter(w=>!filler.has(w));
+}
+export function coreMatch(query:string,cards:RecallCard[]){
+  const tokens=keywords(query);
+  if(!tokens.length)return undefined;
+  return localLookup(query,cards).find(row=>{
+    const title=new Set(keywords(row.topic+" "+row.prompt));
+    const shared=tokens.filter(w=>title.has(w)).length;
+    const exact=row.prompt.trim().toLowerCase()===query.trim().toLowerCase();
+    return exact || (shared>=Math.ceil(tokens.length*0.6) && (tokens.length>1 || query.trim().split(/\s+/).length<=4));
+  });
+}
