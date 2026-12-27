@@ -1,5 +1,5 @@
-# Cognexa Android preview
+# Cognexa Mobile 0.2
 
-Android 8 or later. The launcher includes a local 25-minute timer. Study tools open the live HTTPS site using a Custom Tab or the default browser. Sign in there to sync progress. The local timer is independent of web study time.
+Android 8+. The dashboard loads directly inside a WebView restricted to Cognexa for top-level navigation. Use email and password. Chrome sessions are separate and external sign-in redirects are blocked. Study pages require an internet connection. The local 25-minute timer is available from the connection error screen. Use Android Back to navigate and the system picker to attach study files.
 
-Run `bash android/build.sh` with JDK 17+, Android SDK platform 35, Build Tools 35.0.0 and ANDROID_HOME configured. The build creates and verifies Cognexa-preview.apk. Each build uses a temporary signing key, so replacing a previous preview may require uninstalling it first. This clears local timer state. Use a stable private signing key and a separate application ID for production.
+Run `bash android/build.sh` with JDK 17+, Android SDK platform 35, Build Tools 35.0.0 and ANDROID_HOME configured. The signed preview uses a temporary key. It installs alongside version 0.1 under a different application ID. Future builds with a different key require uninstalling this preview first. Sync important data before removing any build.

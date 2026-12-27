@@ -1,6 +1,8 @@
-package app.cognexaai.study.preview;
+package app.cognexaai.study.mobile;
 
 import android.app.Activity;
+import android.webkit.*;
+import java.util.ArrayList;
 import android.content.*;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -36,13 +38,129 @@ public final class MainActivity extends Activity {
     else p.setMargins(0,dp(4),0,dp(4));
     b.setOnClickListener(listener);host.addView(b,p);return b;
   }
-  private void visit(String path){
-    Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://cognexaai.lovable.app"+path));
-    Bundle opts=new Bundle();opts.putBinder("android.support.customtabs.extra.SESSION",null);
-    i.putExtras(opts);i.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR",INK);
-    try{startActivity(i);}catch(ActivityNotFoundException ex){
-      Toast.makeText(this,"A web browser is needed to open study pages.",Toast.LENGTH_LONG).show();
+  private static final String HOME="https://cognexaai.lovable.app/";
+  private WebView web;
+  private ScrollView timer;
+  private LinearLayout error;
+  private ProgressBar loading;
+  private ValueCallback<Uri[]> picker;
+  private boolean failed;
+  private static boolean trusted(Uri uri){
+    return uri!=null && "https".equals(uri.getScheme()) &&
+      "cognexaai.lovable.app".equalsIgnoreCase(uri.getEncodedAuthority());
+  }
+  private void offline(){
+    failed=true;
+    loading.setVisibility(View.GONE);
+    web.setVisibility(View.GONE);
+    error.setVisibility(View.VISIBLE);
+  }
+  private void initBrowser(Bundle state){
+    FrameLayout root=new FrameLayout(this);
+    root.setBackgroundColor(PAPER);
+    root.setOnApplyWindowInsetsListener((v,i)->{
+      v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
+        i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
+      return i.consumeSystemWindowInsets();
+    });
+    web=new WebView(this);
+    root.addView(web);
+    error=new LinearLayout(this);
+    error.setOrientation(LinearLayout.VERTICAL);
+    error.setGravity(Gravity.CENTER);
+    error.setPadding(dp(24),0,dp(24),0);
+    TextView note=new TextView(this);
+    note.setText("Cognexa couldn’t connect. Check your internet connection or use the offline timer.");
+    note.setTextSize(18);note.setTextColor(INK);error.addView(note);
+    action(error,"Try again",true,v->web.loadUrl(HOME));
+    action(error,"Offline timer",false,v->timer.setVisibility(View.VISIBLE));
+    error.setVisibility(View.GONE);root.addView(error);
+    loading=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+    root.addView(loading,new FrameLayout.LayoutParams(-1,dp(4),Gravity.TOP));
+    timer.setVisibility(View.GONE);root.addView(timer);
+    setContentView(root);
+    web.setBackgroundColor(PAPER);
+    WebSettings settings=web.getSettings();
+    settings.setJavaScriptEnabled(true);
+    settings.setDomStorageEnabled(true);
+    settings.setAllowFileAccess(false);
+    settings.setAllowContentAccess(false);
+    settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    settings.setJavaScriptCanOpenWindowsAutomatically(false);
+    CookieManager.getInstance().setAcceptCookie(true);
+    CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
+    web.setWebViewClient(new WebViewClient(){
+      @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest r){
+        if(!r.isForMainFrame() || trusted(r.getUrl()))return false;
+        Toast.makeText(MainActivity.this,"External link blocked. For sign-in, use your Cognexa email and password.",Toast.LENGTH_LONG).show();
+        return true;
+      }
+      @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
+        if(!trusted(Uri.parse(url))){view.stopLoading();offline();return;}
+        failed=false;error.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);
+        loading.setVisibility(View.VISIBLE);
+      }
+      @Override public void onPageFinished(WebView view,String url){
+        loading.setVisibility(View.GONE);
+        if(!failed && trusted(Uri.parse(url))){
+          CookieManager.getInstance().flush();
+          view.evaluateJavascript("document.title==='Cognexa offline'",result->{
+            if("true".equals(result))offline();
+          });
+        }
+      }
+      @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
+        if(r.isForMainFrame())offline();
+      }
+      @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){
+        if(r.isForMainFrame() && e.getStatusCode()>=500)offline();
+      }
+    });
+    web.setWebChromeClient(new WebChromeClient(){
+      @Override public void onProgressChanged(WebView v,int progress){loading.setProgress(progress);}
+      @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams params){
+        if(v.getUrl()==null || !trusted(Uri.parse(v.getUrl())))return false;
+        if(picker!=null)picker.onReceiveValue(null);
+        picker=cb;
+        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","application/pdf","text/plain"});
+        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
+        try{startActivityForResult(pick,27);}catch(ActivityNotFoundException unavailable){
+          picker=null;cb.onReceiveValue(null);
+        }
+        return true;
+      }
+    });
+    if(state==null || web.restoreState(state)==null)web.loadUrl(HOME);
+    if(state!=null && state.getBoolean("timer"))timer.setVisibility(View.VISIBLE);
+  }
+  @Override protected void onActivityResult(int request,int result,Intent data){
+    super.onActivityResult(request,result,data);
+    if(request!=27 || picker==null)return;
+    ArrayList<Uri> files=new ArrayList<>();
+    if(result==RESULT_OK && data!=null){
+      ClipData clip=data.getClipData();
+      int count=clip==null?1:Math.min(clip.getItemCount(),10);
+      for(int i=0;i<count;i++){
+        Uri u=clip==null?data.getData():clip.getItemAt(i).getUri();
+        if(u!=null && "content".equals(u.getScheme()))files.add(u);
+      }
     }
+    ValueCallback<Uri[]> cb=picker;picker=null;
+    cb.onReceiveValue(files.isEmpty()?null:files.toArray(new Uri[0]));
+  }
+  @Override public void onBackPressed(){
+    if(timer.getVisibility()==View.VISIBLE){timer.setVisibility(View.GONE);return;}
+    if(!failed && web.canGoBack()){web.goBack();return;}
+    if(!failed && web.getUrl()!=null && !HOME.equals(web.getUrl())){web.loadUrl(HOME);return;}
+    super.onBackPressed();
+  }
+  @Override protected void onSaveInstanceState(Bundle state){
+    super.onSaveInstanceState(state);web.saveState(state);state.putBoolean("timer",timer.getVisibility()==View.VISIBLE);
+  }
+  @Override protected void onDestroy(){
+    if(picker!=null)picker.onReceiveValue(null);
+    ((ViewGroup)web.getParent()).removeView(web);web.destroy();super.onDestroy();
   }
   private void save(){
     getPreferences(MODE_PRIVATE).edit().putLong("end",end).putLong("remaining",remaining).apply();
@@ -67,19 +185,9 @@ public final class MainActivity extends Activity {
     ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(PAPER);
     page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
     page.setPadding(dp(22),dp(22),dp(22),dp(28));scroll.addView(page);
-    scroll.setOnApplyWindowInsetsListener((v,insets)->{
-      v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
-        insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;
-    });
-    setContentView(scroll);
+    timer=scroll;
     label("Cognexa",32,true);
-    action(page,"Open dashboard  →",true,v->visit("/"));
-    label("Study tools",19,true);
-    String[] names={"AI Companion","Quiz Studio","Revision Planner","My Progress"};
-    String[] routes={"/companion","/quiz","/planner","/progress"};
-    for(int n=0;n<names.length;n++){
-      final String path=routes[n];action(page,names[n],false,v->visit(path));
-    }
+    action(page,"Return to Cognexa",true,v->timer.setVisibility(View.GONE));
     label("Focus session",19,true);
     clock=label("25:00",36,true);clock.setGravity(Gravity.CENTER);
     LinearLayout row=new LinearLayout(this);page.addView(row);
@@ -89,8 +197,9 @@ public final class MainActivity extends Activity {
       save();tick.run();
     });
     action(row,"Reset",false,v->{end=0;remaining=1500000L;save();tick.run();});
-    label("The timer works offline. Study pages use your browser and need an internet connection.",14,false);
+    label("This timer works offline.",14,false);
+    initBrowser(state);
   }
-  protected void onResume(){super.onResume();tick.run();}
-  protected void onPause(){handler.removeCallbacks(tick);super.onPause();}
+  protected void onResume(){super.onResume();web.onResume();tick.run();}
+  protected void onPause(){handler.removeCallbacks(tick);web.onPause();CookieManager.getInstance().flush();super.onPause();}
 }
