@@ -102,3 +102,17 @@ export const activityStore = profileView(allActivityStore);
 export const chatStore = profileView(allChatStore);
 export const missionDaysStore = profileView(allMissionDaysStore);
 export const questionHistoryStore = profileView(allQuestionHistoryStore);
+
+
+// Reports belong to an account, never to the guest cache or a shareable URL.
+export async function submitAIReport(source:"Companion"|"Quiz",reason:string,excerpt:string){
+  const {backend}=await import("./backend");
+  const db=backend();
+  if(!db)throw new Error("Sign in required");
+  const result=await db.auth.getUser();
+  const uid=result.data.user?.id;
+  if(result.error||!uid)throw new Error("Sign in required");
+  const report={source,reason:reason.slice(0,60),excerpt:excerpt.trim().slice(0,600),created:new Date().toISOString()};
+  const saved=await db.from("student_data").insert({user_id:uid,key:"ai-report-"+crypto.randomUUID(),data:report});
+  if(saved.error)throw new Error("Report not saved");
+}

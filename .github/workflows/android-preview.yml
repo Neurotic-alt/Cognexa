@@ -33,3 +33,7 @@ jobs:
           path: android/Cognexa-preview.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Check Android installation and offline timer
+        timeout-minutes: 12
+        run: bash android/device-check.sh

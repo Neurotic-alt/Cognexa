@@ -32,7 +32,7 @@ vi.mock("@/lib/data/backend", () => ({
             key,
             data: value,
           }));
-          return Promise.resolve({ data, error });
+          return {in: (_field:string,keys:string[])=>Promise.resolve({ data:data.filter(row=>keys.includes(row.key)), error })};
         },
       }),
       upsert: (row: { user_id: string; key: string; data: Json }) => {

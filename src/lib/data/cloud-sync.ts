@@ -260,7 +260,7 @@ async function refreshDashboard(){
   if(!db)return;
   refreshing=true;
   try{
-    const {data,error}=await db.from("student_data").select("key, data").eq("user_id",uid);
+    const {data,error}=await db.from("student_data").select("key, data").eq("user_id",uid).in("key",Object.keys(SYNCED));
     if(error || !data || uid!==userId || generation!==session || location.pathname!=="/" ||
       !canRefresh(start,mutations,busy(),failed.size>0))return;
     const remote=new Map(data.map(row=>[row.key,row.data]));
@@ -329,7 +329,7 @@ async function loadRows(db: AccountClient, uid: string, expectedGeneration: numb
     let data: { key: string; data: Json }[] | null = null;
     let error: { message: string } | null = null;
     try {
-      const result = await db.from("student_data").select("key, data").eq("user_id", uid);
+      const result = await db.from("student_data").select("key, data").eq("user_id", uid).in("key",Object.keys(SYNCED));
       data = result.data;
       error = result.error;
     } catch (caught) {
