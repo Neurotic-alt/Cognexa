@@ -1,3 +1,4 @@
+import { getSubject } from "@/lib/data/subjects";
 import { relevant, subjectsFor, target } from "@/lib/preparation";
 import { settingsStore } from "@/lib/data/stores";
 import { useEffect, useState, type ReactNode } from "react";
@@ -61,6 +62,13 @@ export function useLearningData() {
     ids: subjectsFor(plan ? target(plan) : undefined).map(s=>s.id) };
 }
 
+function quizTarget(ref: {subjectId: Parameters<typeof getSubject>[0]; topicId:string}) {
+  const subject = getSubject(ref.subjectId);
+  return subject.topics.some(t => t.id === ref.topicId)
+    ? {subject: subject.id, topic: ref.topicId}
+    : {subject: subject.id, customTopic: ref.topicId};
+}
+
 const DemoTag = () => (
   <span className="text-[10px] font-medium uppercase tracking-wide text-warning">demo</span>
 );
@@ -80,7 +88,7 @@ function MissionLink({ mission, children }: { mission: Mission; children: ReactN
     return (
       <Link
         to="/quiz"
-        search={{ subject: mission.topic.subjectId, topic: mission.topic.topicId }}
+        search={quizTarget(mission.topic)}
         className={cls}
       >
         {children}
@@ -223,7 +231,7 @@ export function WeakAreasCard({ className, limit = 4 }: { className?: string; li
                     </div>
                   </div>
                   <Button variant="soft" size="sm" asChild>
-                    <Link to="/quiz" search={{ subject: w.subjectId, topic: w.topicId }}>
+                    <Link to="/quiz" search={quizTarget(w)}>
                       Practise
                     </Link>
                   </Button>
@@ -276,7 +284,7 @@ export function RevisionDueCard({ className, limit = 4 }: { className?: string; 
               <li key={`${d.subjectId}:${d.topicId}`}>
                 <Link
                   to="/quiz"
-                  search={{ subject: d.subjectId, topic: d.topicId }}
+                  search={quizTarget(d)}
                   className={cn(
                     "flex items-center gap-3 rounded-xl border-l-2 bg-surface px-3 py-2.5 transition-colors hover:bg-card-elevated",
                     subjectStyle(d.subjectId).border,
