@@ -1,5 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
+  Network,
   BarChart3,
   Bot,
   CalendarDays,
@@ -31,6 +32,7 @@ export const NAV_ITEMS = [
   { title: "AI Companion", url: "/companion", icon: Bot, tour: "companion" },
   { title: "Quiz Studio", url: "/quiz", icon: ListChecks, tour: "quiz" },
   { title: "Revision Planner", url: "/planner", icon: CalendarDays, tour: "planner" },
+  { title: "ErrorGraph", url: "/progress", icon: Network, tour: "errorgraph" },
   { title: "My Progress", url: "/progress", icon: BarChart3, tour: "progress" },
   { title: "Settings", url: "/settings", icon: Settings, tour: "settings" },
 ] as const;
@@ -38,6 +40,7 @@ export const NAV_ITEMS = [
 export function AppSidebar() {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const collapsed = state === "collapsed" && !isMobile;
+  const isGraph = useRouterState({ select: s => s.location.searchStr.includes("view=errorgraph") });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   return (
@@ -50,16 +53,16 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
               {NAV_ITEMS.map((item) => {
-                const active = pathname === item.url;
+                const active = pathname === item.url && (item.url !== '/progress' || (item.tour === 'errorgraph') === isGraph);
                 return (
-                  <SidebarMenuItem key={item.url}>
+                  <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild
                       isActive={active}
                       tooltip={item.title}
                       className="h-10 rounded-lg text-sidebar-foreground transition-colors data-[active=true]:bg-primary data-[active=true]:font-semibold data-[active=true]:text-primary-foreground data-[active=true]:shadow-glow data-[active=true]:[&_svg]:text-primary-foreground"
                     >
-                      <Link to={item.url} data-tour={item.tour} onClick={() => setOpenMobile(false)}>
+                      <Link to={item.url} search={item.tour==="errorgraph"?{view:"errorgraph"}:{}} data-tour={item.tour} onClick={() => setOpenMobile(false)}>
                         <item.icon />
                         <span>{item.title}</span>
                       </Link>

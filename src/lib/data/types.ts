@@ -54,6 +54,7 @@ export interface ExamDate {
 }
 
 export interface QuizAttempt {
+  reflection?: "Concept gap" | "Calculation" | "Misread" | "Time pressure" | undefined;
   id: string;
   subjectId: SubjectId;
   topicId: string;
@@ -81,6 +82,7 @@ export interface QuizAttempt {
 
 /** A quiz on a subject the student typed themselves (kept apart from built-in subject stats). */
 export interface CustomQuizAttempt {
+  reflection?: "Concept gap" | "Calculation" | "Misread" | "Time pressure" | undefined;
   id: string;
   subjectName: string;
   topicName: string;

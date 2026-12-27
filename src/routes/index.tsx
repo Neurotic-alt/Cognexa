@@ -1,3 +1,4 @@
+import { GraphSummary } from "@/components/app/ErrorGraph";
 import { Revision } from "@/components/app/Revision";
 import { StudyPlan } from "@/components/app/Preparation";
 import { getExam as profileExam } from "@/lib/study-context";
@@ -115,6 +116,7 @@ function Dashboard() {
       />
 
       {settings?.preparation && attempts && today && <StudyPlan settings={settings} attempts={attempts} today={today}/>}
+      <GraphSummary/>
       {settings?.preparation && attempts && today && tasks && <Revision key={settings.preparation.goal} settings={settings} attempts={attempts} today={today} tasks={tasks}/>}
       {settings?.reminders && remaining.length > 0 && (
         <div className="mb-4 flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
