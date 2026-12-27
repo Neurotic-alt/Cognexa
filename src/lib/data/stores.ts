@@ -53,12 +53,17 @@ function profileView<T extends object | string>(source: PersistentStore<T[]>): P
   function split(rows: T[], settings: StudentSettings) {
     const goal = settings.preparation?.goal;
     const original = settings.originalGoal ?? goal;
-    const plans = [settings.preparation, ...(settings.examProfiles ?? []).map(p=>p.plan)];
+    const plans = [...(settings.examProfiles ?? []).map(p=>p.plan),settings.preparation];
+    const byExam = new Map<string,string>();
+    for(const p of plans) if(p) {
+      const label=getExam(target(p)).label;
+      if(!byExam.has(label) || p.goal===original) byExam.set(label,p.goal);
+    }
     const shown: T[] = [], hidden: T[] = [];
     for (const row of rows) {
       const meta = row as {profileKey?:string;exam?:string};
       const marker = typeof row === "string" ? /^@profile:([a-z-]+):/.exec(row) : null;
-      const owner = marker?.[1] ?? meta.profileKey ?? (meta.exam && plans.find(p=>p && getExam(target(p)).label===meta.exam)?.goal) ?? original;
+      const owner = marker?.[1] ?? meta.profileKey ?? (meta.exam ? byExam.get(meta.exam) : undefined) ?? original;
       if (owner !== goal) hidden.push(row);
       else shown.push(marker ? (String(row).slice(marker[0].length) as T) : row);
     }
@@ -80,7 +85,7 @@ function profileView<T extends object | string>(source: PersistentStore<T[]>): P
         const {shown,hidden,goal} = split(rows,settingsStore.get());
         const edited = update(shown);
         return [...hidden,...edited.map(row=> !goal ? row : typeof row === "string"
-          ? ("@profile:"+goal+":"+row) as T : {...row,profileKey:goal})];
+          ? ("@profile:"+goal+":"+row) as T : Object.assign({},row,{profileKey:goal}))];
       });
     },
     subscribe(listener) {

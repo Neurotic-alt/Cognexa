@@ -142,7 +142,8 @@ function QuizStudio() {
   const [count, setCount] = useState<number>(search.count ?? 10);
   const [timed,setTimed] = useState(false);
   const [pace,setPace] = useState(0);
-  const secondsPerQuestion = pace || (choice.exam==="jee-advanced" ? 240 : choice.exam==="jee" ? 145 : choice.exam==="neet" || choice.exam==="act" ? 60 : choice.exam==="sat" ? 85 : 90);
+  const suggestedPace = (choice.exam==="jee-advanced" ? 240 : choice.exam==="jee" ? 145 : choice.exam==="neet" || choice.exam==="act" ? 60 : choice.exam==="sat" ? 85 : 90);
+  const secondsPerQuestion = pace || suggestedPace;
   const [phase, setPhase] = useState<Phase>("setup");
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, number | undefined>>({});
@@ -362,7 +363,7 @@ function QuizStudio() {
               {timed && <>
                 <label className="block text-sm">Pace per question
                   <select className="mt-1 block w-full rounded-lg border bg-background p-2" disabled={!!loading} value={pace} onChange={e=>setPace(Number(e.target.value))}>
-                    <option value={0}>{getExam(choice.exam).label} practice · {secondsPerQuestion && (pace ? "suggested" : secondsPerQuestion+" seconds")}</option>
+                    <option value={0}>{getExam(choice.exam).label} practice · {suggestedPace} seconds</option>
                     {[30,60,90,120,180,240].map(n=><option key={n} value={n}>{n} seconds</option>)}
                   </select>
                 </label>
