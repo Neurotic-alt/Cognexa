@@ -170,6 +170,7 @@ function AuthPage() {
               </button>
             )}
           </div>
+        <p className="mt-4 flex flex-wrap justify-center gap-3 text-xs underline"><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of use</a><a href="/delete-account.html">Delete account</a></p>
         </CardContent>
       </Card>
     </div>

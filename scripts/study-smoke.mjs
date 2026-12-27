@@ -41,6 +41,12 @@ const origin = "http://127.0.0.1:"+proxy.address().port;
       assert.equal(response?.ok(), true, path);
       console.log("Guest visit", width, path);
     };
+    for(const path of ["/privacy.html","/terms.html","/delete-account.html"]){
+      await visit(path);
+      await page.getByRole("heading",{level:1}).waitFor();
+      assert.ok(await page.locator('a[href^="mailto:"]').count());
+      await checkWidth(path);
+    }
     await visit("/");
     await button("Continue as Guest").click();
     await button("Skip").click();

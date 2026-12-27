@@ -1,3 +1,4 @@
+import {AccountPrivacy} from "@/components/app/AccountPrivacy";
 import { initialPlan, PlanFields } from "@/components/app/Preparation";
 import { useSyncStatus, retryFailedSaves, signOutStudent } from "@/lib/data/cloud-sync";
 import { allChatStore, tasksStore, examsStore, quizAttemptsStore, customQuizAttemptsStore } from "@/lib/data/stores";
@@ -262,6 +263,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
 
       <Section icon={<ShieldCheck />} title="Privacy">
         <div className="space-y-5">
+          <AccountPrivacy dirty={dirty}/>
           <SwitchRow
             id="analytics"
             label="Share anonymous usage data"
