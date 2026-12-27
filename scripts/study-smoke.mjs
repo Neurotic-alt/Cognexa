@@ -1,11 +1,24 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
-const browser = await chromium.launch({ channel: "chrome", headless: true });
-const origin = "http://127.0.0.1:4173";
-try {
+
+import { createServer, request } from "node:http";
+let offline = false;
+const proxy=createServer((req,res)=>{
+  if(offline){req.socket.destroy();return;}
+  const forward=request({hostname:"127.0.0.1",port:4173,path:req.url,method:req.method,headers:req.headers},reply=>{
+    res.writeHead(reply.statusCode,reply.headers);
+    reply.pipe(res);
+  });
+  forward.on("error",()=>res.destroy());
+  req.pipe(forward);
+});
+await new Promise(resolve=>proxy.listen(0,"127.0.0.1",resolve));
+proxy.unref();
+const origin = "http://127.0.0.1:"+proxy.address().port;
   for (const width of [375, 1366]) {
-    const page = await browser.newPage({ viewport: { width, height: 820 }, reducedMotion: "reduce" });
+    const context = await chromium.launchPersistentContext("",{channel:"chrome",headless:true, isMobile:width===375, hasTouch:width===375, viewport: { width, height: 820 }, reducedMotion: "reduce" });
+    const page=await context.newPage();
     page.setDefaultTimeout(30000);
     page.on("pageerror", e => console.error("Browser error", e.message));
     page.on("console", msg => { if (msg.type() === "error") console.error("Console", msg.text().slice(0, 250)); });
@@ -138,6 +151,48 @@ try {
     await page.clock.fastForward(181000);
     await button("Retake all").waitFor();
     assert.equal(await page.getByRole("timer",{name:"Mock test countdown"}).count(),0);
+    await visit("/companion");
+    await button("Prepare weekly report").click();
+    const draft=await page.getByRole("textbox",{name:"Your question"}).inputValue();
+    assert.match(draft,/weekly performance report for NEET/);
+    assert.match(draft,/0\/[123]/);
+    console.log("Weekly draft passed",width);
+    if(width===375){
+      const session=await page.context().newCDPSession(page);
+      const manifest=await session.send("Page.getAppManifest");
+      assert.deepEqual(manifest.errors.filter(e=>e.critical),[]);
+      const app=JSON.parse(manifest.data);
+      assert.equal(app.display,"standalone");
+      for(const size of [192,512]){
+        const icon=app.icons.find(i=>i.sizes===size+"x"+size);
+        const bytes=await (await page.request.get(origin+icon.src)).body();
+        assert.equal(bytes.readUInt32BE(16),size);
+        assert.equal(bytes.readUInt32BE(20),size);
+      }
+      const {installabilityErrors}=await session.send("Page.getInstallabilityErrors");
+      console.log("Installability",JSON.stringify(installabilityErrors));
+      assert.deepEqual(installabilityErrors,[]);
+      await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+      // Force a network failure inside the worker even if Chrome has a cached planner page.
+      const routeURL=origin+"/planner?offline-test=1";
+      offline=true;
+      try {
+        await page.goto(routeURL,{waitUntil:"domcontentloaded"});
+        await page.getByText(/Reconnect to open/).waitFor();
+      } finally { offline=false; }
+      await page.getByRole("link",{name:"Try again"}).click();
+      await page.getByText(/Reconnect to open/).waitFor({state:"hidden"});
+      await page.getByRole("heading",{level:1}).first().waitFor();
+      assert.equal(await page.getByText(/Reconnect to open/).count(),0);
+      console.log("Offline recovery passed");
+      await page.waitForLoadState("domcontentloaded");
+      const manifestId=origin+"/";
+      try {
+        await session.send("PWA.install",{manifestId,installUrlOrBundleUrl:manifestId});
+        console.log("Temporary Chrome install passed");
+        await session.send("PWA.uninstall",{manifestId});
+      } catch (err) { console.log("Install probe:",err.message); }
+    }
     console.log("Preparation profiles passed", width);
     assert.deepEqual(errors, []);
     console.log("Smoke passed at " + width + "px");
@@ -145,8 +200,5 @@ try {
       console.error("Guest test failed", width, page.url(), (await page.locator("body").innerText({timeout:3000})).slice(0,1400));
       throw error;
     }
-    await page.close();
+    finally { await context.close(); }
   }
-} finally {
-  await browser.close();
-}
