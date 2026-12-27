@@ -218,7 +218,7 @@ function appliedPhysics(s:string):Worked|undefined{
       "With a stationary positron, emission gives "+electron+" + "+ps+" − "+pair+" = "+showNumber(emitted)+" eV. Subtract emitted from absorbed."
     ],"The intermediate electron energy cancels from the overall energy change.",absorbed-emitted,h-ps+pair);
   }
-  if(/(?:rotating|rotates|spinning)/.test(s)&&/sphere/.test(s)&&/angular momentum/.test(s)&&/magnetic/.test(s)){
+  if(/(?:rotating|rotates|spinning)/.test(s)&&/sphere|spherical shell/.test(s)&&/angular momentum/.test(s)&&/magnetic/.test(s)){
     const solid=/solid sphere/.test(s);
     const shell=/thin (?:spherical shell|hollow sphere)/.test(s);
     const surface=/\bconducting\b|surface charge|charge on (?:its |the )?surface/.test(s);
