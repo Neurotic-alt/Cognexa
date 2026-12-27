@@ -1,3 +1,4 @@
+import {CorePanel} from "@/components/app/CorePanel";
 import {localLookup} from "@/lib/local-study";
 import {externalAIAllowed,localNotice} from "@/lib/study-privacy";
 import {ReportAI} from "@/components/app/ReportAI";
@@ -291,7 +292,7 @@ function CompanionPage() {
     <>
       <PageHeader
         title="Study Companion"
-        description="Choose a subject and a mode, then ask your question."
+        description="Study on this device or search your library below."
         actions={
           messages.length > 0 && (
             <Button variant="outline" size="sm" onClick={clearChat}>
@@ -301,6 +302,7 @@ function CompanionPage() {
         }
       />
 
+      <CorePanel key={accountGeneration()} cards={settingsStore.get().preparation?.cards??[]}/>
       <div
         role="note"
         className="mb-4 flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm"
