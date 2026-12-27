@@ -88,7 +88,7 @@ it("handles changed units, numbers and negative cases",()=>{
   for(const q of ["Flux 3 W/m² on an area of 10 m². Find energy.","Two particles on a rod of mass 5 kg and 3 kg at ends. Centre of mass?",
     "Water of 50 g undergoes partial electrolysis. Find work.","Mixed 8 Ω series and 6 Ω parallel at 12 V, total power?",
     "Current for reduction of 1 mol in 60 s?", "Find the period of a lift with a mass of 10 kg."]){
-    expect(tryMethod(q)?.text).not.toContain("Check passed");
+    expect(tryMethod(q)?.text??"",q).not.toMatch(/^Answer:|Check passed/);
   }
 });
 it("makes each entry discoverable by its title",()=>{
