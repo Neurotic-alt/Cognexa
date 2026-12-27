@@ -107,6 +107,12 @@ export interface ActivityEvent {
 }
 
 export interface StudentSettings {
+  preparation?: {
+    goal: "school" | "boards" | "jee" | "jee-advanced" | "neet" | "cuet" | "other";
+    board: string;
+    includeBoards: boolean;
+    examDate: string;
+  };
   name: string;
   yearGroup: string;
   country: string;

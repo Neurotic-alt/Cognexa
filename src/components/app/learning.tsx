@@ -1,3 +1,5 @@
+import { relevant, subjectsFor, target } from "@/lib/preparation";
+import { settingsStore } from "@/lib/data/stores";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
@@ -47,6 +49,7 @@ import { DemoBadge, EmptyState, LoadingBlock, SubjectTag } from "./common";
 
 /** All the records the learning features read, or null until the browser has loaded them. */
 export function useLearningData() {
+  const plan = useStore(settingsStore)?.preparation;
   const tasks = useStore(tasksStore);
   const attempts = useStore(quizAttemptsStore);
   const exams = useStore(examsStore);
@@ -54,7 +57,8 @@ export function useLearningData() {
   const missionDays = useStore(missionDaysStore);
   const today = useToday();
   if (!tasks || !attempts || !exams || !activity || !missionDays || !today) return null;
-  return { tasks, attempts, exams, activity, missionDays, today };
+  return { tasks, attempts: relevant(attempts, plan), exams, activity, missionDays, today,
+    ids: subjectsFor(plan ? target(plan) : undefined).map(s=>s.id) };
 }
 
 const DemoTag = () => (
@@ -389,7 +393,7 @@ export function QuickActionsCard({ className }: { className?: string }) {
           })}
         </div>
         <p className="text-[11px] text-muted-foreground">
-          Opens the AI Companion (sample responses for now).
+          Opens AI Companion with your study preferences.
         </p>
       </CardContent>
     </Card>

@@ -1,3 +1,5 @@
+import { PreparationGate } from "./Preparation";
+import { accountGeneration } from "@/lib/data/cloud-sync";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
@@ -47,10 +49,10 @@ export function WelcomeGate({ children }: { children: ReactNode }) {
   if (OPEN_PATHS.includes(pathname)) return <>{children}</>;
   if (state === "in")
     return (
-      <>
+      <PreparationGate key={accountGeneration()}>
         {children}
         <IntroGuide />
-      </>
+      </PreparationGate>
     );
   if (state === "checking")
     return (

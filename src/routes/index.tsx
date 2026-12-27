@@ -1,3 +1,5 @@
+import { StudyPlan } from "@/components/app/Preparation";
+import { subjectsFor, target } from "@/lib/preparation";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
 import {
@@ -35,7 +37,7 @@ import { setTaskDone } from "@/lib/data/actions";
 import { customQuizAttemptsStore, examsStore, quizAttemptsStore, settingsStore, tasksStore } from "@/lib/data/stores";
 import { useSyncStatus } from "@/lib/data/cloud-sync";
 import { greetingName } from "@/lib/greeting";
-import { SUBJECTS, subjectStyle } from "@/lib/data/subjects";
+import { subjectStyle } from "@/lib/data/subjects";
 import { completionPercent, daysUntil, tasksOn, toISODate, upcomingExams } from "@/lib/planner";
 import { useStore, useToday } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -108,6 +110,7 @@ function Dashboard() {
         }
       />
 
+      {settings?.preparation && attempts && today && <StudyPlan settings={settings} attempts={attempts} today={today}/>}
       {settings?.reminders && remaining.length > 0 && (
         <div className="mb-4 flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
           <Bell className="size-4 shrink-0 text-primary-glow" />
@@ -240,7 +243,7 @@ function Dashboard() {
           <span className="text-xs text-muted-foreground">Your accuracy · Select to practise</span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {SUBJECTS.map((s) => {
+          {subjectsFor(settings?.preparation ? target(settings.preparation) : undefined).map((s) => {
             const style = subjectStyle(s.id);
             const value = subjects.find(row => row.subjectId === s.id)?.accuracy;
             return (

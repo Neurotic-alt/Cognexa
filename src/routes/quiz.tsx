@@ -1,3 +1,4 @@
+import { subjectsFor } from "@/lib/preparation";
 import { ReviewDeck } from "@/components/app/ReviewDeck";
 import { numericalPractice, reorderOptions, shuffle } from "@/lib/practice";
 import { QUESTION_BANK } from "@/lib/data/question-bank";
@@ -134,6 +135,8 @@ function QuizStudio() {
   const [choice, setChoice] = useStudyChoice({ subject: search.subject, topic: search.topic, customSubject: search.customSubject, customTopic: search.customTopic });
   const [localLabel, setLocalLabel] = useState("");
   const [actualDifficulty, setActualDifficulty] = useState<QuizDifficulty>("mixed");
+  const available = subjectsFor(choice.exam);
+  const pool = QUESTION_BANK.filter(q=>available.some(s=>s.id===q.subjectId));
   const [isSurprise, setIsSurprise] = useState(false);
   const [difficulty, setDifficulty] = useState<QuizDifficulty>("medium");
   const [count, setCount] = useState<number>(search.count ?? 10);
@@ -244,7 +247,7 @@ function QuizStudio() {
   const surprise = () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const attempts = quizAttemptsStore.get();
+    const attempts = quizAttemptsStore.get().filter(a=>!a.isDemo && available.some(s=>s.id===a.subjectId));
     const seen = new Set<string>();
     const topics: QuizTopicInput[] = [];
     const named = (subjectId: SubjectId, topicId: string) => ({
@@ -260,7 +263,7 @@ function QuizStudio() {
       topics.push({ ...named(t.subjectId, t.topicId), difficulty: "easy" });
     }
     // Fill with random stretch topics when little is due.
-    const all = SUBJECTS.flatMap((s) => s.topics.map((t) => ({ subjectId: s.id, topicId: t.id })))
+    const all = available.flatMap((s) => s.topics.map((t) => ({ subjectId: s.id, topicId: t.id })))
       .filter((t) => !seen.has(`${t.subjectId}:${t.topicId}`))
       .sort(() => Math.random() - 0.5);
     while (topics.length < SURPRISE_QUESTION_COUNT && all.length) {
@@ -354,16 +357,16 @@ function QuizStudio() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" disabled={!!loading} onClick={() =>
-                  startPractice(numericalPractice(Math.floor(Math.random() * 12)), "Numerical drill")}>
-                  5 PCM numericals
+                  startPractice(numericalPractice(Math.floor(Math.random() * 12)).filter(q=>available.some(s=>s.id===q.subjectId)), "Numerical drill")}>
+                  {choice.exam === "neet" ? "3 physics & chemistry numericals" : "5 PCM numericals"}
                 </Button>
                 <Button variant="outline" disabled={!!loading} onClick={() =>
-                  startPractice(shuffle(QUESTION_BANK).slice(0, 10), "Sample bank")}>
+                  startPractice(shuffle(pool).slice(0, 10), "Sample bank")}>
                   10 mixed samples
                 </Button>
               </div>
               <div className="flex flex-wrap gap-2">
-                {SUBJECTS.map(s => (
+                {available.map(s => (
                   <button key={s.id} disabled={!!loading} className="rounded-full border bg-card px-3 py-2 text-xs hover:border-primary"
                     onClick={() => startPractice(QUESTION_BANK.filter(q => q.subjectId === s.id), s.name + " sample bank")}>
                     {s.name}
