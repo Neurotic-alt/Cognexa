@@ -1,3 +1,4 @@
+import { ErrorGraph } from "@/components/app/ErrorGraph";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
@@ -53,6 +54,7 @@ import { useStore, useToday } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/progress")({
+  validateSearch: (s:Record<string,unknown>):{view?:string;focus?:string}=>s["view"]==="errorgraph"?{view:"errorgraph",...(typeof s["focus"]==="string"?{focus:s["focus"]}:{})}:{},
   staticData: { sitemap: true },
   head: () => ({
     meta: [
@@ -85,6 +87,11 @@ const STATUS = {
 };
 
 function ProgressPage() {
+  const search = Route.useSearch();
+  return search.view==="errorgraph"?<ErrorGraph key={search.focus} focus={search.focus}/>:<ProgressOverview/>;
+}
+
+function ProgressOverview() {
   const attempts = useStore(quizAttemptsStore);
   const customAttempts = useStore(customQuizAttemptsStore);
   const today = useToday();
@@ -114,6 +121,7 @@ function ProgressPage() {
         }
       />
 
+      <Link className="inline-block mb-4 underline" to="/progress" search={{view:"errorgraph"}}>Explore ErrorGraph</Link>
       {!signedIn && (
         <p className="-mt-2 mb-4 text-xs text-muted-foreground">
           <Link to="/auth" className="text-primary-glow underline-offset-2 hover:underline">

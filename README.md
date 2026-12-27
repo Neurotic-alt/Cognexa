@@ -6,6 +6,12 @@ Cognexa helps students decide what to practise next. Choose an exam, work throug
 
 ![Cognexa dashboard with the ACT profile active and shortcuts to exam sections](docs/screenshots/act.jpg)
 
+## ErrorGraph
+
+[Open ErrorGraph](https://cognexaai.lovable.app/progress?view=errorgraph) after a quiz to see missed topics in the active profile. Compare attempts, tag a possible cause, check a related concept and schedule a 15-minute review. A perfect retake clears the topic while preserving its history. Demo scores are excluded.
+
+[Android build](android/README.md) · [Store listing and release checklist](docs/launch.md)
+
 ## Prepare for more than one exam
 
 Preparing for JEE and the SAT? Keep both plans in one account. Each profile remembers your class, board, exam date, daily study goal and session length. Switching profiles updates your subject shortcuts, recommendations and quiz defaults. Each profile has a separate planner, quiz history, chapter checklist and Companion conversation. Older unlabelled records remain with the original profile.

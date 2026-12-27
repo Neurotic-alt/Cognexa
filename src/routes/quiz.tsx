@@ -144,6 +144,7 @@ function QuizStudio() {
   const [pace,setPace] = useState(0);
   const suggestedPace = (choice.exam==="jee-advanced" ? 240 : choice.exam==="jee" ? 145 : choice.exam==="neet" || choice.exam==="act" ? 60 : choice.exam==="sat" ? 85 : 90);
   const secondsPerQuestion = pace || suggestedPace;
+  const [graphFocus,setGraphFocus] = useState("");
   const [phase, setPhase] = useState<Phase>("setup");
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, number | undefined>>({});
@@ -302,21 +303,25 @@ function QuizStudio() {
     setFocus("all");
     const exam = getExam(choice.exam).label;
     // Typed subjects are saved separately so built-in subject stats and revision stay accurate.
+    setGraphFocus("");
     const builtIn = questions.filter((q) => !q.subjectLabel);
     if (builtIn.length) {
-      recordQuiz(builtIn, answers, {
+      const saved = recordQuiz(builtIn, answers, {
         difficulty: actualDifficulty,
         source: isSurprise ? "surprise" : "studio",
         marking: quizMarking,
         exam,
       });
+      setGraphFocus(saved.find(r=>r.correct<r.total)?.id ?? "");
     }
-    recordCustomQuiz(questions, answers, {
+    const typedRows = recordCustomQuiz(questions, answers, {
       difficulty: actualDifficulty,
       exam,
       level: choice.level,
       marking: quizMarking,
     });
+    const missed = typedRows.find(r=>r.correct<r.total);
+    if (missed) setGraphFocus(missed.id);
     const marks = markQuiz(questions, answers, quizMarking);
     toast.success(`Quiz saved to My Progress — ${marks.marks}/${marks.maxMarks} marks`);
     setPhase("results");
@@ -508,6 +513,7 @@ function QuizStudio() {
         </Card>
       )}
 
+      {phase === "results" && <Link className="block my-4 font-medium underline" to="/progress" search={{view:"errorgraph",focus:graphFocus}}>Open ErrorGraph</Link>}
       {phase === "results" && <ReviewDeck cards={questions} />}
       {phase === "results" && <section className="mb-6 max-w-3xl space-y-2" aria-label="Topic performance">
         <h2 className="text-lg font-semibold">Topic performance</h2>

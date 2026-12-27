@@ -27,6 +27,10 @@
     {
       "name": "Revision Planner",
       "url": "/planner"
+    },
+    {
+      "name": "ErrorGraph",
+      "url": "/progress?view=errorgraph"
     }
   ]
 }

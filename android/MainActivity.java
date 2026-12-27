@@ -107,6 +107,11 @@ public final class MainActivity extends Activity {
     ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(PAPER);
     page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
     page.setPadding(dp(22),dp(22),dp(22),dp(28));scroll.addView(page);
+    scroll.setOnApplyWindowInsetsListener((view,insets)->{
+      view.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
+          insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+      return insets;
+    });
     setContentView(scroll);
     label("Cognexa",32,true);
     action(page,"Return to Cognexa",true,v->finish());
