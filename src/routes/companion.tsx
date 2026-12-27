@@ -247,7 +247,8 @@ function CompanionPage() {
     if (handledSearch.current) return;
     handledSearch.current = true;
     if (search.prompt) {
-      void send(search.prompt, search.mode ?? "explain");
+      // A shared link may prefill a draft but must not spend AI credits on page load.
+      setInput(search.prompt);
       void navigate({ search: {}, replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

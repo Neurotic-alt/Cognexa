@@ -31,7 +31,7 @@ try {
     await visit("/quiz");
     await page.getByLabel("Timed mock test").check();
     await button("5 PCM numericals").click();
-    await page.getByRole("timer").waitFor();
+    await page.getByRole("timer",{name:"Mock test countdown"}).waitFor();
     assert.equal(await button("Check answer").count(),0);
     const question = page.locator("#question-0");
     await question.getByRole("radio").first().click();
@@ -111,6 +111,14 @@ try {
     await page.getByText(/NEET · Class 11/).first().waitFor();
     await visit("/");
     await page.getByText(/NEET · Class 11/).first().waitFor();
+    await page.clock.install();
+    await visit("/quiz");
+    await page.getByLabel("Timed mock test").check();
+    await button("3 physics & chemistry numericals").click();
+    await page.getByRole("timer",{name:"Mock test countdown"}).waitFor();
+    await page.clock.fastForward(181000);
+    await button("Retake all").waitFor();
+    assert.equal(await page.getByRole("timer",{name:"Mock test countdown"}).count(),0);
     console.log("Preparation profiles passed", width);
     assert.deepEqual(errors, []);
     console.log("Smoke passed at " + width + "px");

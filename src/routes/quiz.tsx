@@ -893,5 +893,5 @@ function MockClock({seconds,finish}:{seconds:number;finish:()=>void}) {
     document.addEventListener("visibilitychange",tick);
     return ()=>{clearInterval(interval);document.removeEventListener("visibilitychange",tick)};
   },[seconds]);
-  return <div role="timer" className="sticky top-16 z-20 rounded-lg bg-primary px-4 py-2 text-center font-medium tabular-nums text-primary-foreground">Mock test · {Math.floor(left/60)}:{String(left%60).padStart(2,"0")} remaining</div>;
+  return <div role="timer" aria-label="Mock test countdown" className="sticky top-16 z-20 rounded-lg bg-primary px-4 py-2 text-center font-medium tabular-nums text-primary-foreground">Mock test · {Math.floor(left/60)}:{String(left%60).padStart(2,"0")} remaining</div>;
 }
