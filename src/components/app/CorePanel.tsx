@@ -49,7 +49,7 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
     const ref=reference(q);
     context.current=ref?"Core reference · "+ref.join("\n")+"\n\n":"";
     if(ref&&state!=="Ready")return show({source:"Core reference · "+ref[0],text:ref[1]});
-    const match=coreMatch(q,cards)[0];
+    const match=coreMatch(q,cards);
     if(state==="Ready"&&worker.current){
       show({source:"",text:""});
       status("Thinking");
