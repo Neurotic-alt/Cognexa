@@ -107,8 +107,14 @@ export interface ActivityEvent {
 }
 
 export interface StudentSettings {
+  examProfiles?: Array<{
+    plan: NonNullable<StudentSettings["preparation"]>;
+    yearGroup: string;
+    dailyGoalMin: number;
+    sessionLengthMin: number;
+  }>;
   preparation?: {
-    goal: "school" | "boards" | "jee" | "jee-advanced" | "neet" | "cuet" | "other";
+    goal: "school" | "boards" | "jee" | "jee-advanced" | "neet" | "cuet" | "sat" | "act" | "other";
     board: string;
     includeBoards: boolean;
     examDate: string;

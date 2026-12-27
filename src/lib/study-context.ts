@@ -78,6 +78,22 @@ export const EXAMS = [
       "Target MHT-CET (PCM/PCB) on the Maharashtra State Board Class 11-12 syllabus, in the CET exam style.",
   },
   {
+    id: "sat",
+    marking: STANDARD_MARKING,
+    label: "SAT",
+    levels: [...SCHOOL_CLASSES, "Dropper / Repeat year"],
+    defaultLevel: "Class 11",
+    focus: "Use original digital SAT Reading and Writing or Math practice. Include necessary passages and data. Never claim official scores.",
+  },
+  {
+    id: "act",
+    marking: STANDARD_MARKING,
+    label: "ACT",
+    levels: [...SCHOOL_CLASSES, "Dropper / Repeat year"],
+    defaultLevel: "Class 11",
+    focus: "Use original ACT English, Reading, Math or optional Science and Writing practice. Include necessary passages and data. Never claim official scores.",
+  },
+  {
     id: "cuet",
     marking: STANDARD_MARKING,
     label: "CUET",

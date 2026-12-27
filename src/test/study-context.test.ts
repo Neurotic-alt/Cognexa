@@ -21,7 +21,7 @@ describe("Exam / Curriculum options", () => {
       "JEE Advanced",
       "NEET",
       "MHT-CET",
-      "CUET",
+      "SAT", "ACT", "CUET",
       "General / University",
     ]);
   });

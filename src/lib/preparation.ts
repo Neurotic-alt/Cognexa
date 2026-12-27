@@ -1,12 +1,12 @@
 import { SUBJECTS, getTopicName } from "./data/subjects";
 import type { StudentSettings, SubjectId, QuizAttempt } from "./data/types";
-import { isExamId, type ExamId } from "./study-context";
+import { getExam, isExamId, type ExamId } from "./study-context";
 import { revisionDue, weakAreas } from "./learning";
 
 export type Prep = NonNullable<StudentSettings["preparation"]>;
 export const goals = {
   school: "School exams", boards: "Board exams", jee: "JEE Main",
-  "jee-advanced": "JEE Advanced", neet: "NEET", cuet: "CUET", other: "Other"
+  "jee-advanced": "JEE Advanced", neet: "NEET", cuet: "CUET", sat: "SAT", act: "ACT", other: "Other"
 };
 export const levels = ["Class 8","Class 9","Class 10","Class 11","Class 12","Dropper / Repeat year"];
 export const boards = ["CBSE","ICSE","Maharashtra State Board","Other State Board","IB","IGCSE","Other"];
@@ -24,14 +24,14 @@ export function target(p: Prep): ExamId {
   return isExamId(p.goal) ? p.goal : "general";
 }
 export function subjectsFor(exam?: ExamId) {
-  const ids: SubjectId[] = exam === "neet" ? ["biology", "physics", "chemistry"] :
+  const ids: SubjectId[] = exam === "sat" || exam === "act" ? ["english","maths"] : exam === "neet" ? ["biology", "physics", "chemistry"] :
     exam === "jee" || exam === "jee-advanced" ? ["maths","physics","chemistry"] : [];
   return ids.length ? ids.map(id => SUBJECTS.find(s => s.id === id)!) : SUBJECTS;
 }
 export function relevant(attempts: QuizAttempt[], plan?: Prep) {
   if (!plan) return attempts;
   const ids = subjectsFor(target(plan)).map(s => s.id);
-  return attempts.filter(a => !a.isDemo && ids.includes(a.subjectId));
+  return attempts.filter(a => !a.isDemo && (!a.exam || a.exam === getExam(target(plan)).label) && ids.includes(a.subjectId));
 }
 export function recommend(plan: Prep, level: string, attempts: QuizAttempt[], today: Date) {
   const rows = relevant(attempts, plan);
@@ -54,7 +54,23 @@ export function recommend(plan: Prep, level: string, attempts: QuizAttempt[], to
     physics: advanced ? "Electric charges and fields" : "Laws of motion",
     chemistry: advanced ? "Electrochemistry" : "Atomic structure"
   };
-  const topic = subjects.length === 3 ? starters[least.id] : undefined;
+  const topic = plan.goal === "sat" || plan.goal === "act" ? (least.id === "maths" ? "Algebra and functions" : plan.goal === "sat" ? "Reading and Writing" : "English conventions") : subjects.length === 3 ? starters[least.id] : undefined;
   return { subject: least.id, topic: topic ?? least.topics[0]!.name,
     reason: rows.length ? "Balance your practice" : "Start with a diagnostic", count: 5 };
+}
+
+export function switchProfile(s: StudentSettings, goal: Prep["goal"]): StudentSettings {
+  const active = s.preparation;
+  if (!active || active.goal === goal) return s;
+  const saved = s.examProfiles ?? [];
+  const selected = saved.find(p => p.plan.goal === goal);
+  const remaining = saved.filter(p => p.plan.goal !== goal && p.plan.goal !== active.goal);
+  const preparation = selected?.plan ?? { goal, board: active.board, examDate: "", includeBoards: false };
+  return {
+    ...s, preparation, curriculum: preparation.board,
+    yearGroup: selected?.yearGroup ?? (eligible(goal,s.yearGroup) ? s.yearGroup : goal === "cuet" ? "Class 12" : "Class 11"),
+    dailyGoalMin: selected?.dailyGoalMin ?? s.dailyGoalMin,
+    sessionLengthMin: selected?.sessionLengthMin ?? s.sessionLengthMin,
+    examProfiles: [...remaining, {plan:active, yearGroup:s.yearGroup, dailyGoalMin:s.dailyGoalMin, sessionLengthMin:s.sessionLengthMin}]
+  };
 }

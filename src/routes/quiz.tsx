@@ -247,7 +247,7 @@ function QuizStudio() {
   const surprise = () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const attempts = quizAttemptsStore.get().filter(a=>!a.isDemo && available.some(s=>s.id===a.subjectId));
+    const attempts = quizAttemptsStore.get().filter(a=>!a.isDemo && (!a.exam || a.exam===getExam(choice.exam).label) && available.some(s=>s.id===a.subjectId));
     const seen = new Set<string>();
     const topics: QuizTopicInput[] = [];
     const named = (subjectId: SubjectId, topicId: string) => ({
@@ -358,7 +358,7 @@ function QuizStudio() {
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" disabled={!!loading} onClick={() =>
                   startPractice(numericalPractice(Math.floor(Math.random() * 12)).filter(q=>available.some(s=>s.id===q.subjectId)), "Numerical drill")}>
-                  {choice.exam === "neet" ? "3 physics & chemistry numericals" : "5 PCM numericals"}
+                  {choice.exam === "sat" || choice.exam === "act" ? "2 math numericals" : choice.exam === "neet" ? "3 physics & chemistry numericals" : "5 PCM numericals"}
                 </Button>
                 <Button variant="outline" disabled={!!loading} onClick={() =>
                   startPractice(shuffle(pool).slice(0, 10), "Sample bank")}>

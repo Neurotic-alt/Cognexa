@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { eligible, recommend, relevant, subjectsFor, target, type Prep } from "../lib/preparation";
+import { switchProfile, eligible, recommend, relevant, subjectsFor, target, type Prep } from "../lib/preparation";
 import { missionTopic } from "../lib/learning";
 import { type QuizAttempt } from "../lib/data/types";
 
@@ -28,4 +28,16 @@ it("ignores demos and off-track attempts without deleting history",()=>{
 
 it("keeps cold-start daily missions in the selected stream",()=>{
   for(let i=1;i<=30;i++) expect(missionTopic([],new Date(2026,4,i),["biology"]).subjectId).toBe("biology");
+});
+
+it("keeps profile dates, study time and exam recommendations separate",()=>{
+  const base = {preparation:neet, yearGroup:"Class 11", dailyGoalMin:45,sessionLengthMin:15} as import("../lib/data/types").StudentSettings;
+  const sat = switchProfile(base,"sat");
+  const act = switchProfile({...sat, dailyGoalMin:90, preparation:{...sat.preparation!,examDate:"2027-05-01"}},"act");
+  expect(act.preparation?.examDate).toBe("");
+  expect(switchProfile(act,"neet").dailyGoalMin).toBe(45);
+  const restored = switchProfile(act,"sat");
+  expect(restored.preparation?.examDate).toBe("2027-05-01");
+  expect(restored.dailyGoalMin).toBe(90);
+  expect(relevant([{...missed,subjectId:"english",exam:"ACT"}],restored.preparation)).toEqual([]);
 });
