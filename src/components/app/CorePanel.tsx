@@ -5,24 +5,30 @@ import {ReportAI} from "./ReportAI";
 import {Button} from "@/components/ui/button";
 import type {RecallCard} from "@/lib/data/types";
 
+// Defer code and model loading until someone uses the solver.
+// Keep the old calculator available even if a chunk is offline or slow.
+const loadMethods=()=>import("@/lib/core-methods").catch(()=>null);
+
 export function CorePanel({cards}:{cards:RecallCard[]}){
   const context=useRef("");
   const worker=useRef<Worker|null>(null);
   const [state,status]=useState("Off");
+  const turn=useRef(0);
+  const [checking,setChecking]=useState(false);
   const [query,setQuery]=useState("");
   const [result,show]=useState({source:"",text:""});
-  const busy=state==="Thinking"||state.startsWith("Loading");
-  useEffect(()=>()=>worker.current?.terminate(),[]);
+  const busy=checking||state==="Thinking"||state.startsWith("Loading");
+  useEffect(()=>()=>{turn.current++;worker.current?.terminate()},[]);
   function stop(message="Off"){
     worker.current?.terminate();
     worker.current=null;
     status(message);
   }
   useEffect(()=>{
-    if(!busy)return;
+    if(!busy||checking)return;
     const timer=setTimeout(()=>stop("Timed out. Try again or use Core without Qwen."),state==="Thinking"?120000:240000);
     return ()=>clearTimeout(timer);
-  },[state,busy]);
+  },[state,busy,checking]);
   function start(){
     const fail=()=>stop("Unavailable here. Core still works.");
     try{
@@ -43,9 +49,19 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
       w.postMessage({type:"load"});
     }catch{fail()}
   }
-  function run(){
+  async function run(){
     const q=query.trim(),answer=solve(q);
     if(answer)return show({source:answer.startsWith("Need more detail")?"Check your question":answer.includes("\nAnswer: ")?"Core · Worked solution":"Core calculator",text:answer});
+    if(/\d/.test(q)&&/[a-z]{2}/i.test(q)){
+      const id=++turn.current;
+      setChecking(true);
+      const methods=await loadMethods();
+      if(id!==turn.current)return;
+      setChecking(false);
+      if(!methods)return show({source:"Extra methods unavailable",text:"Reconnect and retry to load the additional local methods."});
+      const result=methods.tryMethod(q);
+      if(result)return show(result);
+    }
     const ref=reference(q);
     context.current=ref?"Core reference · "+ref.join("\n")+"\n\n":"";
     if(ref&&state!=="Ready")return show({source:"Core reference · "+ref[0],text:ref[1]});
@@ -59,9 +75,15 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
   return <section className="mb-5 space-y-3 rounded-2xl border bg-card p-4 text-sm">
     <h2 className="text-lg font-semibold">Cognexa Core</h2>
     <p>Check an answer like 2 + 2 = 14, solve 3x + 7 = 22, or search your cards. Core entries stay out of chat history.</p>
-    <details><summary className="cursor-pointer font-medium underline">JEE word problems · try an example</summary>
-      <p className="my-2 text-muted-foreground">Choose an example and change the values. Core supports exact digit counts, blackbody heat flux ratios and van der Waals coefficient ratios. Check the assumptions in the working.</p>
+    <details onToggle={e=>{if(e.currentTarget.open)void loadMethods()}}><summary className="cursor-pointer font-medium underline">JEE word problems · try an example</summary>
+      <p className="my-2 text-muted-foreground">Choose an example and change the values. Core detects the method and shows its working. Include units on each value. For AP and GP use integer inputs and up to 100 terms. Check the assumptions in the working.</p>
       <div className="grid gap-2">{[
+        ["Parallel resistors","Find equivalent resistance of 6 Ω and 3 Ω in parallel."],
+        ["Series resistors","A 4 ohm resistor and a 9 ohm resistor are connected end to end. Find total resistance."],
+        ["Arithmetic progression","Find the 12th term of an AP with first term 3 and common difference 4."],
+        ["Geometric progression","Find the sum of the first 8 terms of a GP with a=3 and r=2."],
+        ["Molarity","Calculate the molarity of 0.25 mol NaCl in 500 mL of solution."],
+        ["Dilution","50 mL of 2 M stock is diluted to 250 mL. Find the final concentration."],
         ["Count digits","How many 5-digit numbers from 0, 1, 2 and 3 contain exactly two zeros and exactly one three?"],
         ["Radiation shields","Two black plates in vacuum have fixed temperatures. Insert three identical shields. Find final flux / initial flux."],
         ["Gas coefficients","For a van der Waals gas, find the ratio of coefficients V² to V. P=100, T=250, a=4, b=0.05, R=0.08 in dm³, atm, mol, K."]
@@ -84,17 +106,18 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
         ["Projectile motion","A ball is launched at 20 m/s at 45 degrees. Find the range. Take g = 10 m/s²"]
       ].map(([title,example])=><button type="button" key={title} disabled={busy} className="rounded-xl border p-3 text-left hover:bg-muted" onClick={()=>{setQuery(example!);show({source:"",text:""})}}><strong>{title}</strong><span className="block">{example}</span></button>)}</div>
     </details>
-    <textarea aria-label="Core study prompt" placeholder="Enter an equation or study question" rows={4} className="block w-full rounded-xl border bg-background p-3 text-base" maxLength={1500} value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);show({source:"",text:""})}}/>
+    <textarea onFocus={()=>{void loadMethods()}} aria-label="Core study prompt" placeholder="Enter an equation or study question" rows={4} className="block w-full rounded-xl border bg-background p-3 text-base" maxLength={1500} value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);show({source:"",text:""})}}/>
     <div className="flex flex-wrap items-center gap-3"><Button disabled={busy||!query.trim()} onClick={run}>Run Core</Button>
-      <span role="status">Qwen · {state}</span>
-      {worker.current&&<Button variant="outline" onClick={()=>stop()}>{busy?"Cancel":"Unload Qwen"}</Button>}
+      <span role="status">{checking?"Loading local methods…":"Qwen · "+state}</span>
+      {checking&&<Button variant="outline" onClick={()=>{turn.current++;setChecking(false)}}>Cancel</Button>}
+      {worker.current&&!checking&&<Button variant="outline" onClick={()=>stop()}>{busy?"Cancel":"Unload Qwen"}</Button>}
     </div>
     {result.text&&<div aria-live="polite" className="rounded-xl bg-muted p-3 [overflow-wrap:anywhere]"><strong>{result.source}</strong><p className="mt-2 whitespace-pre-wrap">{result.text}</p>
       {result.source.startsWith("Qwen")&&<ReportAI source="Companion" content={result.text}/>}</div>}
     <details><summary className="cursor-pointer font-medium underline">Enable Qwen on this device</summary>
       <p className="my-3">Optional Qwen2.5 0.5B download (~490 MB plus runtime) from Hugging Face and jsDelivr. Use Wi-Fi and a device with spare memory. Your browser may cache the files. Answers run locally and can be wrong. Leaving this page unloads the model.</p>
       <p className="mb-3 text-muted-foreground">Low on memory? Leave Qwen off and use Run Core for maths and card search without a model download.</p>
-      {!worker.current&&<Button variant="outline" onClick={start}>Download and start Qwen</Button>}
+      {!worker.current&&!checking&&<Button variant="outline" onClick={start}>Download and start Qwen</Button>}
     </details>
   </section>
 }
