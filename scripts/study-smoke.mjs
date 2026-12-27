@@ -306,10 +306,12 @@ const origin = "http://127.0.0.1:"+proxy.address().port;
     await button("Run Core").click();
     await page.getByText(/Range .*40 m/).waitFor();
     await page.getByText(/JEE word problems · try an example/).click();
-    for(const [label,answer] of [["Count digits","72"],["Radiation shields","1/4"],["Gas coefficients","-6.25 mol/dm³"]]){
+    for(const [label,answer] of [["Parallel resistors","2 Ω"],["Series resistors","13 Ω"],["Arithmetic progression","47"],["Geometric progression","765"],["Molarity","0.5 M"],["Dilution","0.4 M"],["Count digits","72"],["Radiation shields","1/4"],["Gas coefficients","-6.25 mol/dm³"]]){
       await page.getByRole("button",{name:new RegExp("^"+label)}).click();
+      const started=performance.now();
       await button("Run Core").click();
       await page.getByText("Answer: "+answer,{exact:false}).first().waitFor();
+      console.log("Core browser response",width,label,Math.round(performance.now()-started),"ms");
       await checkWidth(label);
     }
     await page.getByText(/Enable Qwen on this device/).click();
