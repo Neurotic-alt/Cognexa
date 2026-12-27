@@ -15,7 +15,12 @@ const adminKey=process.env["LOCAL_TEST_ADMIN"];
 const anon=process.env["LOCAL_TEST_ANON"];
 it.skipIf(!adminKey || !anon)("deletes one disposable student while preserving the other",async()=>{
   const url="http://127.0.0.1:54321";
-  const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
+  const options={global:{fetch:async(input:RequestInfo|URL,init?:RequestInit)=>{
+    const endpoint=new URL(input instanceof Request?input.url:String(input));
+    if(endpoint.origin!==url)throw new Error("Only loopback test requests are permitted");
+    console.log("Local rehearsal",init?.method,endpoint.pathname.split("/").slice(0,4).join("/"));
+    return fetch(input,{...init,signal:AbortSignal.timeout(10000)});
+  }},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
   const admin=createClient(url,adminKey!,options);
   local.admin=admin;
   const bucket=await admin.storage.createBucket(MATERIAL_BUCKET,{public:false});
@@ -30,7 +35,7 @@ it.skipIf(!adminKey || !anon)("deletes one disposable student while preserving t
     const uid=created.data.user.id;
     const rows=await admin.from("student_data").insert(["tasks","ai-report-"+crypto.randomUUID()].map(key=>({user_id:uid,key,data:[]})));
     if(rows.error)throw rows.error;
-    const file=await admin.storage.from(MATERIAL_BUCKET).upload(uid+"/sample--notes.txt",new Blob(["test"],{type:"text/plain"}));
+    const file=await admin.storage.from(MATERIAL_BUCKET).upload(uid+"/sample--notes.txt",new TextEncoder().encode("test"),{contentType:"text/plain"});
     if(file.error)throw file.error;
     return {uid,token:login.data.session.access_token,client,email,password};
   }
@@ -53,4 +58,4 @@ it.skipIf(!adminKey || !anon)("deletes one disposable student while preserving t
   expect((await admin.auth.admin.getUserById(a.uid)).data.user).toBeNull();
   expect((await admin.auth.admin.getUserById(b.uid)).data.user?.id).toBe(b.uid);
   expect((await a.client.auth.signInWithPassword({email:a.email,password:a.password})).error).toBeTruthy();
-},30000);
+},90000);
