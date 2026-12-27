@@ -17,10 +17,16 @@ try{
   const answerPromise=page.evaluate(()=>new Promise((resolve,reject)=>{
     const worker=new Worker("/cognexa-core.js",{type:"module"});
     worker.onerror=e=>reject(Error(e.message));
+    const outputs=[];
     worker.onmessage=({data})=>{
       if(data.type==="error")reject(Error(data.detail));
       if(data.type==="ready"){console.log("Local Qwen loaded. Switching to offline mode.");window.loaded=true;}
-      if(data.type==="answer")resolve(data.text);
+      if(data.type==="answer"){
+        console.log("Offline result",data.text.slice(0,200));
+        outputs.push(data.text);
+        if(outputs.length===1)worker.postMessage({type:"ask",prompt:"Explain photosynthesis in two short sentences for a student."});
+        else resolve(outputs);
+      }
     };
     window.worker=worker;
     worker.postMessage({type:"load"});
@@ -30,6 +36,7 @@ try{
   await page.context().setOffline(true);
   await page.evaluate(()=>window.worker.postMessage({type:"ask",prompt:"What is 2 + 2? Respond with just the number."}));
   const answer=await answerPromise;
-  assert.match(answer,/\b4\b|four/i);
+  assert.match(answer[1],/light|sun/i);
+  assert.match(answer[0],/\b4\b|four/i);
   console.log("Offline answer",answer.slice(0,120));
 }finally{await browser.close();server.close()}
