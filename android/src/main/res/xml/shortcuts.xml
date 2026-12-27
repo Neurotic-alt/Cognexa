@@ -1,0 +1,5 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="focus" android:shortcutShortLabel="@string/timer">
+    <intent android:action="app.cognexaai.TIMER" android:targetPackage="app.cognexaai.study.google" android:targetClass="app.cognexaai.study.google.MainActivity"/>
+  </shortcut>
+</shortcuts>

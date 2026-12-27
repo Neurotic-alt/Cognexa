@@ -3,3 +3,6 @@
 *.jks
 *.p12
 *.keystore
+.gradle/
+build/
+local.properties

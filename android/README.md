@@ -1,5 +1,5 @@
-# Cognexa Mobile 0.2
+# Cognexa 0.3
 
-Android 8+. The dashboard loads directly inside a WebView restricted to Cognexa for top-level navigation. Use email and password. Chrome sessions are separate and external sign-in redirects are blocked. Study pages require an internet connection. The local 25-minute timer is available from the connection error screen. Use Android Back to navigate and the system picker to attach study files.
+Android 8+. Open the app and use Cognexa's Google sign-in. The AndroidX Trusted Web Activity uses the browser's own session throughout. Chrome handles Google authentication and the redirect to the Cognexa dashboard. An unverified domain or unsupported browser can show the browser toolbar. Long-press the launcher icon to reach the offline timer.
 
-Run `bash android/build.sh` with JDK 17+, Android SDK platform 35, Build Tools 35.0.0 and ANDROID_HOME configured. The signed preview uses a temporary key. It installs alongside version 0.1 under a different application ID. Future builds with a different key require uninstalling this preview first. Sync important data before removing any build.
+Run bash android/build.sh with Gradle 8.10.2, Java 17, Android SDK 35 and build tools 35.0.0. Each CI preview receives a new temporary signing identity. For full-screen verification publish the matching certificate fingerprint in the site's Digital Asset Links statement. An official release requires a stable private signing key.
