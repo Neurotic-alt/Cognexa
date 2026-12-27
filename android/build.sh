@@ -10,7 +10,7 @@ mkdir -p "$out/res/drawable-xxxhdpi" "$out/classes" "$out/dex"
 cp ../public/cognexa-512.png "$out/res/drawable-xxxhdpi/cognexa.png"
 "$tools/aapt2" compile --dir "$out/res" -o "$out/resources.zip"
 "$tools/aapt2" link -o "$out/base.apk" -I "$jar" --manifest AndroidManifest.xml "$out/resources.zip"
-javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$jar" -d "$out/classes" MainActivity.java
+javac -encoding UTF-8 --release 8 -classpath "$jar" -d "$out/classes" MainActivity.java
 "$tools/d8" --min-api 26 --lib "$jar" --output "$out/dex" "$out"/classes/app/cognexaai/study/preview/*.class
 (cd "$out/dex" && zip -q "$out/base.apk" classes.dex)
 "$tools/zipalign" -f 4 "$out/base.apk" "$out/aligned.apk"
