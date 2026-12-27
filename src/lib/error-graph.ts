@@ -27,7 +27,7 @@ export function errorGraph(standard: QuizAttempt[], custom: CustomQuizAttempt[])
     const priority = clean ? 0 : (2*wrong+skipped+unknown)/last.total + Math.min(3, misses.length)*0.25;
     return [{key, subjectId, subject, topic, latest, last, clean, wrong, skipped, unknown,
       priority, misses, previous: rows[1], check: checks["topicId" in last ? last.topicId : ""] ??
-        (/rotational motion|torque/i.test(topic) ? checks.rotation : undefined)}];
+        (/rotational motion|torque/i.test(topic) ? checks["rotation"] : undefined)}];
   }).sort((a,b) => b.priority-a.priority || b.latest.takenAt.localeCompare(a.latest.takenAt));
 }
 

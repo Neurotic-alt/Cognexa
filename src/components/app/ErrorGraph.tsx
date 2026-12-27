@@ -25,7 +25,7 @@ export function GraphSummary() {
     <span className="ml-auto">→</span></Link>;
 }
 
-export function ErrorGraph({focus}:{focus?:string}) {
+export function ErrorGraph({focus}:{focus:string|undefined}) {
   const rows = useStore(quizAttemptsStore), typed = useStore(customQuizAttemptsStore);
   const [selected, select] = useState("");
   if (!rows || !typed) return <LoadingBlock/>;
@@ -43,7 +43,7 @@ export function ErrorGraph({focus}:{focus?:string}) {
         <p className="my-2 text-sm text-muted-foreground">Repeated misses and higher error rates come first. Clear means a perfect latest attempt.</p>
         <div className="flex overflow-x-auto gap-2 pb-2 lg:flex-col lg:max-h-[36rem]">
           {nodes.map(n=><button key={n.key} aria-pressed={active.key===n.key} className={pill+" flex-col items-start text-left min-w-40 max-w-60 shrink-0 break-words"} onClick={()=>select(n.key)}>
-            <span className="text-xs">{n.subject} · {n.clean?"Clear":n.misses.length+" missed attempts"}</span>
+            <span className="text-xs">{n.subject} · {n.clean?"Clear":n.misses.length===1?"1 missed attempt":n.misses.length+" missed attempts"}</span>
             <strong className="w-full">{n.topic}</strong>
           </button>)}
         </div>

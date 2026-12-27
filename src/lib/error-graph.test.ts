@@ -14,7 +14,7 @@ it("keeps repeated misses after a perfect retake",()=>{
   expect(n?.check?.[0]).toBe("Inverse operations");
 });
 it("keeps typed subjects distinct and prioritises wrong answers",()=>{
-  const nodes=errorGraph([{...row,skipped:2}], [{...row,subjectName:"Maths",topicName:"Algebra",wrong:2}]);
+  const nodes=errorGraph([{...row,skipped:2}], [{id:"typed",total:3,correct:1,takenAt:row.takenAt,difficulty:"easy",subjectName:"Maths",topicName:"Algebra",wrong:2}]);
   expect(nodes).toHaveLength(2);
   expect(nodes[0]?.wrong).toBe(2);
 });

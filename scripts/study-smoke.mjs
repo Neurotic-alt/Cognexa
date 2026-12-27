@@ -17,8 +17,13 @@ await new Promise(resolve=>proxy.listen(0,"127.0.0.1",resolve));
 proxy.unref();
 const origin = "http://127.0.0.1:"+proxy.address().port;
   for (const width of [375, 1366]) {
-    const context = await chromium.launchPersistentContext("",{channel:"chrome",headless:true, isMobile:width===375, hasTouch:width===375, viewport: { width, height: 820 }, reducedMotion: "reduce" });
+    const context = await chromium.launchPersistentContext("",{channel:"chrome",headless:true, deviceScaleFactor:width===375?3:1, isMobile:width===375, hasTouch:width===375, viewport: { width, height: 820 }, reducedMotion: "reduce" });
     const page=await context.newPage();
+    async function capture(name) {
+      if(width!==375 || !process.env.COGNEXA_SHOTS) return;
+      await page.evaluate(()=>document.fonts.ready);
+      await page.screenshot({path:process.env.COGNEXA_SHOTS+"/"+name+".png",animations:"disabled",clip:{x:0,y:0,width:375,height:750}});
+    }
     page.setDefaultTimeout(30000);
     page.on("pageerror", e => console.error("Browser error", e.message));
     page.on("console", msg => { if (msg.type() === "error") console.error("Console", msg.text().slice(0, 250)); });
@@ -41,11 +46,13 @@ const origin = "http://127.0.0.1:"+proxy.address().port;
     await button("Skip").click();
     await page.getByText("Daily goal", {exact:true}).first().waitFor();
     await checkWidth("Dashboard");
+    await capture("dashboard");
     await visit("/quiz");
     await page.getByLabel("Timed mock test").check();
     await button("5 PCM numericals").click();
     await page.getByRole("timer",{name:"Mock test countdown"}).waitFor();
     assert.equal(await button("Check answer").count(),0);
+    await capture("quiz");
     const question = page.locator("#question-0");
     await question.getByRole("radio").first().click();
     await question.getByRole("button", {name: "Flag", exact:true}).click();
@@ -67,6 +74,7 @@ const origin = "http://127.0.0.1:"+proxy.address().port;
     await button("Misread · 1").waitFor();
     await page.getByText("Scheduled · View planner").first().waitFor();
     await checkWidth("ErrorGraph");
+    await capture("errorgraph");
     await visit("/progress");
     await button("7 days").click();
     await page.getByText(/Daily breakdown/).click();
