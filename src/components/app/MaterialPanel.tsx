@@ -74,7 +74,7 @@ export function MaterialPanel({ selected, onSelect, onAction, disabled, onBusy }
         <Button size="icon" variant="outline" type="button" title="Save a photo to study materials" aria-label="Save a photo to study materials" onClick={() => camera.current?.click()} disabled={busy || disabled}><Camera /></Button>
       </>}
     </div>
-    <p className="text-xs text-muted-foreground">Attachments are for storage. To solve a printed question, <a href="#photo-question" className="underline">scan a photo in Core</a>.</p>
+    <p className="text-xs text-muted-foreground">Attachments are for storage. For physics problems, enter the values in the <a href="#quick-calculator" className="underline">quick calculator</a>.</p>
     {message&&<p role="alert">{message}</p>}
     {!signedIn ? <Link to="/auth" className="text-sm text-primary-glow underline">Sign in to attach and save study materials</Link> : <>
       <input ref={picker} type="file" multiple accept={FILE_ACCEPT} className="hidden" onChange={e => void choose(e.target.files)} aria-label="Attach study files" />
