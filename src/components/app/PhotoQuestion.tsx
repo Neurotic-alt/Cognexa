@@ -76,7 +76,7 @@ export function PhotoQuestion({disabled,onText,active}:{disabled:boolean;active:
       if(job.current!==id)return;
       const text=result.data.text.trim();
       setDraft(text);
-      setNotice(text?"Check the numbers, symbols and line breaks before using the text.":"No text detected. Crop to one printed question or type it below.");
+      setNotice(text?"Check the numbers and units. If the choices look scrambled, delete them and keep only the question.":"No text detected. Crop to one printed question or type it below.");
     }catch(e){
       if(job.current===id)setNotice(e instanceof Error&&/^(Choose|Cannot|Try)/.test(e.message)?e.message:"Couldn’t read the photo. Check your connection, try a cropped JPG or type from the preview.");
     }finally{
@@ -120,7 +120,7 @@ export function PhotoQuestion({disabled,onText,active}:{disabled:boolean;active:
     </>}
     <p role="status">{notice}</p>
     {preview&&!busy&&reading&&<>
-      <textarea aria-label="Scanned question" rows={4} className="w-full rounded-lg border bg-background p-2 text-base" value={draft} onChange={e=>setDraft(e.target.value)}/>
+      <textarea aria-label="Scanned question" rows={8} className="w-full rounded-lg border bg-background p-2 text-base" value={draft} onChange={e=>setDraft(e.target.value)}/>
       {draft.length>1500&&<p>Shorten the question to 1,500 characters.</p>}
       <div className="flex flex-wrap gap-2"><Button type="button" disabled={disabled||!draft.trim()||draft.length>1500} onClick={()=>{close();onText(draft.trim())}}>Use question</Button>
 </div>
