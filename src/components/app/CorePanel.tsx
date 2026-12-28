@@ -1,4 +1,3 @@
-import {PhotoQuestion} from "./PhotoQuestion";
 import {lazy,Suspense,useEffect,useRef,useState} from "react";
 import {solve,audit,reference} from "@/lib/core";
 import {coreMatch} from "@/lib/local-study";
@@ -29,52 +28,51 @@ function Resources(){
 }
 
 
-function meetingScan(raw:string){
-  const s=raw.toLowerCase().replace(/\s+/g," ");
-  if(!/particles? of masses/.test(s)||!/mutual (?:force of )?attra/.test(s)||
-     !/point where|where they mee|meeting point/.test(s)||
-     /speed|velocity|momentum|external|m\/s|time taken|how long/.test(s))return null;
-  // Only extract from the statement, never use numbers from choices.
-  const given=s.split("mutual")[0]!.split("masses")[1]??"";
-  const masses=given.split(/separat|distance/)[0]!;
-  const first=masses.match(/^\s*(\d+(?:\.\d+)?)\s*k\s*[gq9]\b/);
-  const second=masses.match(/\band\s+(\d+(?:\.\d+)?)\s*(k\s*[gq9]|g)?\b/);
-  const gap=given.match(/distance\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*(m\b|metres?\b|meters?\b)?/);
-  return [first?.[1]??"",second?.[1]??"",gap?.[1]??""];
-}
-
-function MeetingRepair({initial}:{initial:string[]}){
-  const [values,update]=useState(initial);
+const calculators=[
+  {name:"Meeting point",labels:["First mass (kg)","Second mass (kg)","Distance (m)"],note:"Two bodies released from rest under mutual attraction, with no external force."},
+  {name:"Average speed",labels:["Distance (m)","Time (s)"],note:"Use total distance travelled and total elapsed time."},
+  {name:"Net force",labels:["Mass (kg)","Acceleration (m/s²)"],note:"Find the magnitude of the net force using the acceleration magnitude."},
+  {name:"Kinetic energy",labels:["Mass (kg)","Speed (m/s)"],note:"For speeds much smaller than the speed of light."}
+];
+function QuickCalculator(){
+  const [mode,select]=useState(0);
+  const [values,update]=useState(["","",""]);
+  const tool=calculators[mode]!;
   const [a=0,b=0,d=0]=values.map(Number);
-  const x=d*(b/(a+b));
-  const ready=[a,b,d,x].every(v=>Number.isFinite(v)&&v>0)&&x<d;
+  const x=[d*(b/(a+b)),a/b,a*b,0.5*a*b*b][mode]!;
+  const ready=tool.labels.every((_,i)=>values[i]&&Number.isFinite(Number(values[i]))&&
+    (Number(values[i])>0||((mode===1?i===0:mode>1&&i===1)&&Number(values[i])===0)))&&Number.isFinite(x)&&(mode!==0||(x>0&&x<d));
   const fmt=(n:number)=>String(Number(n.toPrecision(8)));
-  return <section className="space-y-2 rounded-xl border p-3">
-    <strong>Meeting point · Check the scan</strong>
-    <p>I couldn’t verify all the units. This estimate assumes both masses are in kg and the distance is in metres. Correct any misread value below.</p>
+  const reset=()=>update(["","",""]);
+  return <section id="quick-calculator" className="scroll-mt-24 space-y-3 rounded-xl border p-3">
+    <div className="flex items-center justify-between"><strong>Quick calculator</strong>
+      <button type="button" className="text-sm underline" onClick={reset}>Clear values</button></div>
+    <select aria-label="Physics calculation" className="w-full rounded-lg border bg-background p-2 text-base" value={mode} onChange={e=>{select(Number(e.target.value));reset()}}>
+      {calculators.map((item,i)=><option key={item.name} value={i}>{item.name}</option>)}
+    </select>
+    <p className="text-sm text-muted-foreground">{tool.note}</p>
     <div className="grid gap-2 sm:grid-cols-3">
-      {["First mass (kg)","Second mass (kg)","Distance (m)"].map((label,i)=>
+      {tool.labels.map((label,i)=>
         <label key={label} className="min-w-0 text-sm">{label}
           <input type="number" step="any" min="0" inputMode="decimal" value={values[i]??""}
             className="block w-full rounded-lg border bg-background p-2 text-base"
             onChange={e=>update(values.map((v,j)=>j===i?e.target.value:v))}/>
         </label>)}
     </div>
-    <div aria-live="polite">{ready?<><strong>With these values, they meet {fmt(x)} m from the {a} kg body.</strong>
-      <p>Assuming release from rest with no external force, the centre of mass stays fixed. Its distance from the first mass is {d} × {b} / ({a} + {b}) ≈ {fmt(x)} m.</p></>:<p>Complete the missing or invalid values to calculate automatically.</p>}</div>
+    <div aria-live="polite" className="rounded-lg bg-muted p-3 [overflow-wrap:anywhere]">{ready?
+      mode===0?<><strong>They meet {fmt(x)} m from the first body and {fmt(d*(a/(a+b)))} m from the second.</strong>
+      <p>The centre of mass stays fixed. Its distance from the first body is {d} × {b} / ({a} + {b}) ≈ {fmt(x)} m.</p></>:
+      <strong>{mode===1?"Speed = "+a+" ÷ "+b:mode===2?"Force = "+a+" × "+b:"Energy = ½ × "+a+" × "+b+"²"} ≈ {fmt(x)} {["","m/s","N","J"][mode]}</strong>
+      :<p>Enter valid values above to see the calculation.</p>}</div>
   </section>;
 }
-
 export function CorePanel({cards}:{cards:RecallCard[]}){
   const context=useRef("");
   const worker=useRef<Worker|null>(null);
   const [state,status]=useState("Off");
   const turn=useRef(0);
   const [checking,setChecking]=useState(false);
-  const [scanning,setScanning]=useState(false);
-  const [query,writeQuery]=useState("");
-  const [repair,setRepair]=useState<string[]|null>(null);
-  function setQuery(text:string){writeQuery(text);setRepair(null)}
+  const [query,setQuery]=useState("");
   const [result,show]=useState({source:"",text:""});
   const busy=checking||state==="Thinking"||state.startsWith("Loading");
   useEffect(()=>()=>{turn.current++;worker.current?.terminate()},[]);
@@ -109,7 +107,7 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
     }catch{fail()}
   }
   async function run(input=query){
-    setRepair(null);show({source:"",text:""});
+    show({source:"",text:""});
     const q=input.trim(),answer=solve(q);
     if(answer)return show({source:answer.startsWith("Need more detail")?"Check your question":answer.includes("\nAnswer: ")?"Core · Worked solution":"Core calculator",text:answer});
     if(/\d/.test(q)&&/[a-z]{2}/i.test(q)){
@@ -120,8 +118,6 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
       setChecking(false);
       if(!methods)return show({source:"Extra methods unavailable",text:"Reconnect and retry to load the additional local methods."});
       const result=methods.tryMethod(q);
-      const fields=meetingScan(q);
-      if(fields&&result?.source!=="Core · Meeting point"){setRepair(fields);return}
       if(result)return show(result);
     }
     const ref=reference(q);
@@ -174,10 +170,9 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
         ["Projectile motion","A ball is launched at 20 m/s at 45 degrees. Find the range. Take g = 10 m/s²"]
       ].map(([title,example])=><button type="button" key={title} disabled={busy} className="rounded-xl border p-3 text-left hover:bg-muted" onClick={()=>{setQuery(example!);show({source:"",text:""})}}><strong>{title}</strong><span className="block">{example}</span></button>)}</div>
     </details>
-    <PhotoQuestion active={setScanning} disabled={busy} onText={text=>{setQuery(text);show({source:"",text:""});void run(text);requestAnimationFrame(()=>document.getElementById("photo-answer")?.scrollIntoView({block:"center"}))}}/>
-    <div hidden={scanning} className="space-y-3">
-    <div id="photo-answer">
-    {repair&&<MeetingRepair key={query} initial={repair}/>}
+    <QuickCalculator/>
+    <div className="space-y-3">
+    <div>
     {result.text&&<div aria-live="polite" className="rounded-xl bg-muted p-3 [overflow-wrap:anywhere]"><strong>{result.source}</strong><p className="mt-2 whitespace-pre-wrap">{result.text}</p>
       {result.source.startsWith("Qwen")&&<ReportAI source="Companion" content={result.text}/>}</div>}
     </div>
@@ -192,7 +187,7 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
     <details><summary className="cursor-pointer font-medium underline">Enable Qwen on this device</summary>
       <p className="my-3">Optional Qwen2.5 0.5B download (~490 MB plus runtime) from Hugging Face and jsDelivr. Use Wi-Fi and a device with spare memory. Your browser may cache the files. Answers run locally and can be wrong. Leaving this page unloads the model.</p>
       <p className="mb-3 text-muted-foreground">Low on memory? Leave Qwen off and use Run Core for maths and card search without a model download.</p>
-      {!worker.current&&!checking&&!scanning&&<Button variant="outline" onClick={start}>Download and start Qwen</Button>}
+      {!worker.current&&!checking&&<Button variant="outline" onClick={start}>Download and start Qwen</Button>}
     </details>
   </section>
 }
