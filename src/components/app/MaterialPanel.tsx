@@ -1,3 +1,4 @@
+import {preparePhoto} from "@/lib/prepare-photo";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
@@ -21,6 +22,7 @@ export function MaterialPanel({ selected, onSelect, onAction, disabled, onBusy }
   const signedIn = status.state !== "guest" && !!status.email;
   const [files, setFiles] = useState<StudyMaterial[]>([]);
   const [busy, setBusy] = useState(false);
+  const [message,setMessage]=useState("");
   const [progress, setProgress] = useState("");
   const [previews, setPreviews] = useState<Record<string,string>>({});
   const urls = useRef<string[]>([]);
@@ -30,22 +32,26 @@ export function MaterialPanel({ selected, onSelect, onAction, disabled, onBusy }
   useEffect(() => { if (signedIn) void refresh(); else { setFiles([]); onSelect([]); } }, [signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => urls.current.forEach(url => URL.revokeObjectURL(url)), []);
   const choose = async (incoming: FileList | null) => {
-    if (!incoming || busy) return;
+    if (!incoming?.length || busy) return;
+    setMessage("");
     const next = [...selected];
     if (incoming.length + selected.length > MAX_SELECTED_FILES) { toast.error("Attach up to 3 files per question."); return; }
+    const batch=Array.from(incoming);
     setBusy(true); onBusy(true);
     try {
-      for (const [i,file] of Array.from(incoming).entries()) {
+      for (const [i,original] of batch.entries()) {
+        setProgress("Preparing "+original.name);
+        const file=original.type.startsWith("image/")&&(original.size>1500000||!/[.](jpe?g|png|webp)$/i.test(original.name))?await preparePhoto(original):original;
         const issue = validateMaterial(file.name, file.size);
-        if (issue) { toast.error(issue); continue; }
+        if (issue) { setMessage(issue); toast.error(issue); continue; }
         setProgress(`Uploading ${i+1}/${incoming.length}: ${file.name}`);
         const form = new FormData(); form.set("file", file);
         const saved = await upload({ data: form });
         setFiles(prev => [saved, ...prev]); next.push(saved.path); onSelect([...next]);
         if (file.type.startsWith("image/")) { const url = URL.createObjectURL(file); urls.current.push(url); setPreviews(p => ({ ...p, [saved.path]: url })); }
       }
-      toast.success("Materials saved privately.");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't upload. Please try again."); }
+      if(next.length>selected.length)toast.success("Saved "+(next.length-selected.length)+" file(s) privately.");
+    } catch(e){const msg=e instanceof Error?e.message:"Upload failed. Try a smaller JPG.";setMessage(msg);toast.error(msg)}
     finally { setBusy(false); onBusy(false); setProgress(""); if(picker.current) picker.current.value = ""; if(camera.current) camera.current.value = ""; }
   };
   const preview = async (file: StudyMaterial) => {
@@ -65,9 +71,11 @@ export function MaterialPanel({ selected, onSelect, onAction, disabled, onBusy }
       {signedIn && <>
         <Button size="icon" variant="ghost" type="button" title="Refresh materials" aria-label="Refresh materials" onClick={() => void refresh()} disabled={busy || disabled}><RefreshCw /></Button>
         <Button size="sm" variant="outline" type="button" onClick={() => picker.current?.click()} disabled={busy || disabled}><Paperclip /> Attach files</Button>
-        <Button size="icon" variant="outline" type="button" title="Take a photo" aria-label="Take a photo" onClick={() => camera.current?.click()} disabled={busy || disabled}><Camera /></Button>
+        <Button size="icon" variant="outline" type="button" title="Save a photo to study materials" aria-label="Save a photo to study materials" onClick={() => camera.current?.click()} disabled={busy || disabled}><Camera /></Button>
       </>}
     </div>
+    <p className="text-xs text-muted-foreground">Attachments are for storage. To solve a printed question, <a href="#photo-question" className="underline">scan a photo in Core</a>.</p>
+    {message&&<p role="alert">{message}</p>}
     {!signedIn ? <Link to="/auth" className="text-sm text-primary-glow underline">Sign in to attach and save study materials</Link> : <>
       <input ref={picker} type="file" multiple accept={FILE_ACCEPT} className="hidden" onChange={e => void choose(e.target.files)} aria-label="Attach study files" />
       <input ref={camera} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" onChange={e => void choose(e.target.files)} aria-label="Camera photo" />
