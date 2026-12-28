@@ -69,8 +69,8 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
       w.postMessage({type:"load"});
     }catch{fail()}
   }
-  async function run(){
-    const q=query.trim(),answer=solve(q);
+  async function run(input=query){
+    const q=input.trim(),answer=solve(q);
     if(answer)return show({source:answer.startsWith("Need more detail")?"Check your question":answer.includes("\nAnswer: ")?"Core · Worked solution":"Core calculator",text:answer});
     if(/\d/.test(q)&&/[a-z]{2}/i.test(q)){
       const id=++turn.current;
@@ -132,16 +132,19 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
         ["Projectile motion","A ball is launched at 20 m/s at 45 degrees. Find the range. Take g = 10 m/s²"]
       ].map(([title,example])=><button type="button" key={title} disabled={busy} className="rounded-xl border p-3 text-left hover:bg-muted" onClick={()=>{setQuery(example!);show({source:"",text:""})}}><strong>{title}</strong><span className="block">{example}</span></button>)}</div>
     </details>
-    <PhotoQuestion active={setScanning} disabled={busy} onText={text=>{setQuery(text);show({source:"",text:""});requestAnimationFrame(()=>document.getElementById("core-question")?.focus())}}/>
+    <PhotoQuestion active={setScanning} disabled={busy} onText={text=>{setQuery(text);show({source:"",text:""});void run(text);requestAnimationFrame(()=>document.getElementById("photo-answer")?.scrollIntoView({block:"center"}))}}/>
     <div hidden={scanning} className="space-y-3">
+    <div id="photo-answer">
+    {result.text&&<div aria-live="polite" className="rounded-xl bg-muted p-3 [overflow-wrap:anywhere]"><strong>{result.source}</strong><p className="mt-2 whitespace-pre-wrap">{result.text}</p>
+      {result.source.startsWith("Qwen")&&<ReportAI source="Companion" content={result.text}/>}</div>}
+    </div>
     <textarea id="core-question" onFocus={()=>{void loadMethods()}} aria-label="Core study prompt" placeholder="Enter an equation or study question" rows={4} className="block w-full rounded-xl border bg-background p-3 text-base" maxLength={1500} value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);show({source:"",text:""})}}/>
-    <div className="flex flex-wrap items-center gap-3"><Button disabled={busy||!query.trim()} onClick={run}>Run Core</Button>
+    <div className="flex flex-wrap items-center gap-3"><Button disabled={busy||!query.trim()} onClick={()=>void run()}>Run Core</Button>
       <span role="status">{checking?"Loading local methods…":"Qwen · "+state}</span>
       {checking&&<Button variant="outline" onClick={()=>{turn.current++;setChecking(false)}}>Cancel</Button>}
       {worker.current&&!checking&&<Button variant="outline" onClick={()=>stop()}>{busy?"Cancel":"Unload Qwen"}</Button>}
     </div>
-    {result.text&&<div aria-live="polite" className="rounded-xl bg-muted p-3 [overflow-wrap:anywhere]"><strong>{result.source}</strong><p className="mt-2 whitespace-pre-wrap">{result.text}</p>
-      {result.source.startsWith("Qwen")&&<ReportAI source="Companion" content={result.text}/>}</div>}
+
     </div>
     <details><summary className="cursor-pointer font-medium underline">Enable Qwen on this device</summary>
       <p className="my-3">Optional Qwen2.5 0.5B download (~490 MB plus runtime) from Hugging Face and jsDelivr. Use Wi-Fi and a device with spare memory. Your browser may cache the files. Answers run locally and can be wrong. Leaving this page unloads the model.</p>
