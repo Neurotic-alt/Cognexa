@@ -292,16 +292,24 @@ const origin = "http://127.0.0.1:"+proxy.address().port;
     await checkWidth("Library search");
     if(width===375){
       const image=await page.evaluate(()=>{
-        const c=document.createElement("canvas");c.width=850;c.height=240;
+        const c=document.createElement("canvas");c.width=850;c.height=480;
         const ctx=c.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,850,240);
-        ctx.fillStyle="black";ctx.font="60px Arial";ctx.fillText("Calculate 42 + 15",70,140);
+        ctx.fillStyle="black";ctx.font="60px Arial";ctx.fillText("Calculate 42 + 15",70,140);ctx.fillText("Unrelated 999",70,380);
         return c.toDataURL().split(",")[1];
       });
       await page.getByLabel("Question image",{exact:true}).setInputFiles({name:"module.png",mimeType:"image/png",buffer:Buffer.from(image,"base64")});
+      const preview=page.getByAltText("Question preview",{exact:true});
+      await preview.waitFor();
+      assert.equal(await page.getByLabel("Core study prompt").isVisible(),false);
+      await preview.evaluate(img=>img.decode());
+      const rect=await preview.boundingBox();
+      await preview.click({position:{x:4,y:4}});
+      await preview.click({position:{x:rect.width-4,y:rect.height*0.5}});
+      await button("Read question").click();
       await page.getByLabel("Scanned question").waitFor({timeout:105000});
       const scan=await page.getByLabel("Scanned question").inputValue();
       console.log("OCR sample",scan);
-      assert.match(scan,/42.*15/);
+      assert.match(scan,/42.*15/);assert.doesNotMatch(scan,/999/);
       await checkWidth("Scan preview");
       await button("Use question").click();
       assert.equal(await page.getByLabel("Core study prompt").inputValue(),scan);

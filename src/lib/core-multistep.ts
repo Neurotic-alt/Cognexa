@@ -20,6 +20,20 @@ function verified(topic:string,value:number,units:string,steps:string[],check:st
     steps.map((step,i)=>(i+1)+". "+step).join("\n")+"\n\nCheck passed · "+check};
 }
 function mechanics(s:string):Worked|undefined{
+  if(/mutual (?:force of )?(?:gravitational )?attraction|mutual gravity/.test(s)&&/\b(?:meet|collide|meeting)\b/.test(s)){
+    const stem=s.split(/(?:^|\s)\(?[1a][).]\s/)[0]??s;
+    const masses=[...stem.matchAll(/(\d+(?:\.\d+)?)\s*k[g9]\b/g)].map(m=>Number(m[1]));
+    const d=Number(unit(stem,/(\d+(?:\.\d+)?)\s*m\b/g)?.[1]);
+    const [a,b]=masses;
+    if(!a||!b||masses.length!==2||!positive(d)||/velocity|speed|momentum|external|m\/s|time taken|how long/.test(stem))
+      return hint("Give both masses in kg and separation in metres. This method assumes release from rest with only mutual attraction.");
+    const x=d*b/(a+b),y=d*a/(a+b);
+    return verified("Meeting point",x,"m from the "+a+" kg body",[
+      "Assuming release from rest and no external force, the centre of mass stays fixed. They meet there.",
+      "Take the "+a+" kg body as zero. x = "+b+" × "+d+" / ("+a+" + "+b+").",
+      "Equivalently, "+showNumber(y)+" m from the "+b+" kg body."
+    ],"The masses times their distances to the meeting point are equal.",a*x,b*y);
+  }
   if(/screw gauge|micrometer/.test(s)&&/pitch/.test(s)&&/least count/.test(s)){
     const a=unit(s,/(\d+(?:\.\d+)?)\s*(mm|cm|μm)\b/g);
     const n=Number(s.match(/(\d+)\s*(?:equal )?divisions?\b/)?.[1]);
