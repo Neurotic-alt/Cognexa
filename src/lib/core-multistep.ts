@@ -26,12 +26,15 @@ function mechanics(s:string):Worked|undefined{
     .replace(/\bmeet\s+[i1l]s\b/g,"meet is").replace(/\b(k[g9])\s*[|]\s*/g,"$1 ");
   if(/mutual (?:force of )?(?:gravitational )?attraction|mutual gravity/.test(clean)&&/\b(?:meet|collide|meeting)\b/.test(clean)){
     const question=clean.match(/^.*?\b(?:meet|collide)(?: is\b|\?)(?=[^a-z]{0,18}\d+\s*m\s+fr[oa]m\b)/)?.[0];
-    const stem=question??clean.split(/(?:^|\s)\(?[1a][).]\s/)[0]??clean;
-    const masses=[...stem.matchAll(/(\d+(?:\.\d+)?)\s*k[g9]\b/g)].map(m=>Number(m[1]));
-    const d=Number(unit(stem,/(\d+(?:\.\d+)?)\s*m\b/g)?.[1]);
+    const ending=clean.match(/^.*?\b(?:meet|collide)\b(?=.{0,35}\d+\s*m\s+fr[oa]m\b)/)?.[0];
+    const stem=(/speed|velocity|momentum|external|m\/s|time taken|how long/.test(clean)?undefined:question??ending)??clean.split(/(?:^|\s)\(?[1a][).]\s/)[0]??clean;
+    const givens=stem.replace(/(\d)\s*k\s*[gq9]\b/g,"$1 kg").replace(/(\d)[oO]\s*(?=m\b)/g,(_,digit:string)=>digit+"0 ")
+      .replace(/(\d)\s*(?:metres?|meters?|rn)\b/g,"$1 m");
+    const masses=[...givens.matchAll(/(\d+(?:\.\d+)?)\s*k[g9]\b/g)].map(m=>Number(m[1]));
+    const d=Number(unit(givens,/(\d+(?:\.\d+)?)\s*m\b/g)?.[1]);
     const [a,b]=masses;
     if(!a||!b||masses.length!==2||!positive(d)||/velocity|speed|momentum|external|m\/s|time taken|how long/.test(stem))
-      return hint("Give both masses in kg and separation in metres. This method assumes release from rest with only mutual attraction.");
+      return hint("I couldn’t verify the values. Crop to the lines with the masses, distance and question, leaving out the options. This method assumes release from rest with only mutual attraction.");
     const x=d*b/(a+b),y=d*a/(a+b);
     return verified("Meeting point",x,"m from the "+a+" kg body",[
       "Assuming release from rest and no external force, the centre of mass stays fixed. They meet there.",
