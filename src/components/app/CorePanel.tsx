@@ -28,6 +28,43 @@ function Resources(){
   </Suspense>;
 }
 
+
+function meetingScan(raw:string){
+  const s=raw.toLowerCase().replace(/\s+/g," ");
+  if(!/particles? of masses/.test(s)||!/mutual (?:force of )?attra/.test(s)||
+     !/point where|where they mee|meeting point/.test(s)||
+     /speed|velocity|momentum|external|m\/s|time taken|how long/.test(s))return null;
+  // Only extract from the statement, never use numbers from choices.
+  const given=s.split("mutual")[0]!.split("masses")[1]??"";
+  const masses=given.split(/separat|distance/)[0]!;
+  const first=masses.match(/^\s*(\d+(?:\.\d+)?)\s*k\s*[gq9]\b/);
+  const second=masses.match(/\band\s+(\d+(?:\.\d+)?)\s*(k\s*[gq9]|g)?\b/);
+  const gap=given.match(/distance\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*(m\b|metres?\b|meters?\b)?/);
+  return [first?.[1]??"",second?.[1]??"",gap?.[1]??""];
+}
+
+function MeetingRepair({initial}:{initial:string[]}){
+  const [values,update]=useState(initial);
+  const [a=0,b=0,d=0]=values.map(Number);
+  const x=d*(b/(a+b));
+  const ready=[a,b,d,x].every(v=>Number.isFinite(v)&&v>0)&&x<d;
+  const fmt=(n:number)=>String(Number(n.toPrecision(8)));
+  return <section className="space-y-2 rounded-xl border p-3">
+    <strong>Meeting point · Check the scan</strong>
+    <p>I couldn’t verify all the units. This estimate assumes both masses are in kg and the distance is in metres. Correct any misread value below.</p>
+    <div className="grid gap-2 sm:grid-cols-3">
+      {["First mass (kg)","Second mass (kg)","Distance (m)"].map((label,i)=>
+        <label key={label} className="min-w-0 text-sm">{label}
+          <input type="number" step="any" min="0" inputMode="decimal" value={values[i]??""}
+            className="block w-full rounded-lg border bg-background p-2 text-base"
+            onChange={e=>update(values.map((v,j)=>j===i?e.target.value:v))}/>
+        </label>)}
+    </div>
+    <div aria-live="polite">{ready?<><strong>With these values, they meet {fmt(x)} m from the {a} kg body.</strong>
+      <p>Assuming release from rest with no external force, the centre of mass stays fixed. Its distance from the first mass is {d} × {b} / ({a} + {b}) ≈ {fmt(x)} m.</p></>:<p>Complete the missing or invalid values to calculate automatically.</p>}</div>
+  </section>;
+}
+
 export function CorePanel({cards}:{cards:RecallCard[]}){
   const context=useRef("");
   const worker=useRef<Worker|null>(null);
@@ -35,7 +72,9 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
   const turn=useRef(0);
   const [checking,setChecking]=useState(false);
   const [scanning,setScanning]=useState(false);
-  const [query,setQuery]=useState("");
+  const [query,writeQuery]=useState("");
+  const [repair,setRepair]=useState<string[]|null>(null);
+  function setQuery(text:string){writeQuery(text);setRepair(null)}
   const [result,show]=useState({source:"",text:""});
   const busy=checking||state==="Thinking"||state.startsWith("Loading");
   useEffect(()=>()=>{turn.current++;worker.current?.terminate()},[]);
@@ -70,6 +109,7 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
     }catch{fail()}
   }
   async function run(input=query){
+    setRepair(null);show({source:"",text:""});
     const q=input.trim(),answer=solve(q);
     if(answer)return show({source:answer.startsWith("Need more detail")?"Check your question":answer.includes("\nAnswer: ")?"Core · Worked solution":"Core calculator",text:answer});
     if(/\d/.test(q)&&/[a-z]{2}/i.test(q)){
@@ -80,6 +120,8 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
       setChecking(false);
       if(!methods)return show({source:"Extra methods unavailable",text:"Reconnect and retry to load the additional local methods."});
       const result=methods.tryMethod(q);
+      const fields=meetingScan(q);
+      if(fields&&result?.source!=="Core · Meeting point"){setRepair(fields);return}
       if(result)return show(result);
     }
     const ref=reference(q);
@@ -135,6 +177,7 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
     <PhotoQuestion active={setScanning} disabled={busy} onText={text=>{setQuery(text);show({source:"",text:""});void run(text);requestAnimationFrame(()=>document.getElementById("photo-answer")?.scrollIntoView({block:"center"}))}}/>
     <div hidden={scanning} className="space-y-3">
     <div id="photo-answer">
+    {repair&&<MeetingRepair key={query} initial={repair}/>}
     {result.text&&<div aria-live="polite" className="rounded-xl bg-muted p-3 [overflow-wrap:anywhere]"><strong>{result.source}</strong><p className="mt-2 whitespace-pre-wrap">{result.text}</p>
       {result.source.startsWith("Qwen")&&<ReportAI source="Companion" content={result.text}/>}</div>}
     </div>
