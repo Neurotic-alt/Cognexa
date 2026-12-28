@@ -25,7 +25,7 @@ function mechanics(s:string):Worked|undefined{
   const clean=s.replace(/\bmutua[l1i]\b/g,"mutual").replace(/\battract[i1l]on\b/g,"attraction")
     .replace(/\bmeet\s+[i1l]s\b/g,"meet is").replace(/\b(k[g9])\s*[|]\s*/g,"$1 ");
   if(/mutual (?:force of )?(?:gravitational )?attraction|mutual gravity/.test(clean)&&/\b(?:meet|collide|meeting)\b/.test(clean)){
-    const question=clean.match(/^.*?\b(?:meet|collide)(?: is\b|\?)(?=.{0,18}\d+\s*m\s+fr[oa]m\b)/)?.[0];
+    const question=clean.match(/^.*?\b(?:meet|collide)(?: is\b|\?)(?=[^a-z]{0,18}\d+\s*m\s+fr[oa]m\b)/)?.[0];
     const stem=question??clean.split(/(?:^|\s)\(?[1a][).]\s/)[0]??clean;
     const masses=[...stem.matchAll(/(\d+(?:\.\d+)?)\s*k[g9]\b/g)].map(m=>Number(m[1]));
     const d=Number(unit(stem,/(\d+(?:\.\d+)?)\s*m\b/g)?.[1]);
