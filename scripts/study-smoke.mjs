@@ -290,6 +290,25 @@ const origin = "http://127.0.0.1:"+proxy.address().port;
     await page.getByText("Library results",{exact:true}).first().waitFor();
     await page.getByText(/Validity with true premises/).first().waitFor();
     await checkWidth("Library search");
+    if(width===375){
+      const image=await page.evaluate(()=>{
+        const c=document.createElement("canvas");c.width=850;c.height=240;
+        const ctx=c.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,850,240);
+        ctx.fillStyle="black";ctx.font="60px Arial";ctx.fillText("Calculate 42 + 15",70,140);
+        return c.toDataURL().split(",")[1];
+      });
+      await page.getByLabel("Question image",{exact:true}).setInputFiles({name:"module.png",mimeType:"image/png",buffer:Buffer.from(image,"base64")});
+      await page.getByLabel("Scanned question").waitFor({timeout:105000});
+      const scan=await page.getByLabel("Scanned question").inputValue();
+      console.log("OCR sample",scan);
+      assert.match(scan,/42.*15/);
+      await checkWidth("Scan preview");
+      await button("Use question").click();
+      assert.equal(await page.getByLabel("Core study prompt").inputValue(),scan);
+      await page.getByLabel("Core study prompt").fill("42 + 15");
+      await button("Run Core").click();
+      await page.getByText(/Result: 57/).waitFor();
+    }
     await page.getByLabel("Core study prompt").fill("3x + 7 = 22");
     await button("Run Core").click();
     await page.getByText(/x = 5/).first().waitFor();

@@ -1,3 +1,4 @@
+import {PhotoQuestion} from "./PhotoQuestion";
 import {lazy,Suspense,useEffect,useRef,useState} from "react";
 import {solve,audit,reference} from "@/lib/core";
 import {coreMatch} from "@/lib/local-study";
@@ -130,7 +131,8 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
         ["Projectile motion","A ball is launched at 20 m/s at 45 degrees. Find the range. Take g = 10 m/s²"]
       ].map(([title,example])=><button type="button" key={title} disabled={busy} className="rounded-xl border p-3 text-left hover:bg-muted" onClick={()=>{setQuery(example!);show({source:"",text:""})}}><strong>{title}</strong><span className="block">{example}</span></button>)}</div>
     </details>
-    <textarea onFocus={()=>{void loadMethods()}} aria-label="Core study prompt" placeholder="Enter an equation or study question" rows={4} className="block w-full rounded-xl border bg-background p-3 text-base" maxLength={1500} value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);show({source:"",text:""})}}/>
+    <PhotoQuestion disabled={busy} onText={text=>{setQuery(text);show({source:"Ready to solve",text:"Review the question and press Run Core."});document.getElementById("core-question")?.focus()}}/>
+    <textarea id="core-question" onFocus={()=>{void loadMethods()}} aria-label="Core study prompt" placeholder="Enter an equation or study question" rows={4} className="block w-full rounded-xl border bg-background p-3 text-base" maxLength={1500} value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);show({source:"",text:""})}}/>
     <div className="flex flex-wrap items-center gap-3"><Button disabled={busy||!query.trim()} onClick={run}>Run Core</Button>
       <span role="status">{checking?"Loading local methods…":"Qwen · "+state}</span>
       {checking&&<Button variant="outline" onClick={()=>{turn.current++;setChecking(false)}}>Cancel</Button>}
