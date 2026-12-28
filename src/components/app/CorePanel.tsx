@@ -34,6 +34,7 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
   const [state,status]=useState("Off");
   const turn=useRef(0);
   const [checking,setChecking]=useState(false);
+  const [scanning,setScanning]=useState(false);
   const [query,setQuery]=useState("");
   const [result,show]=useState({source:"",text:""});
   const busy=checking||state==="Thinking"||state.startsWith("Loading");
@@ -131,7 +132,8 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
         ["Projectile motion","A ball is launched at 20 m/s at 45 degrees. Find the range. Take g = 10 m/s²"]
       ].map(([title,example])=><button type="button" key={title} disabled={busy} className="rounded-xl border p-3 text-left hover:bg-muted" onClick={()=>{setQuery(example!);show({source:"",text:""})}}><strong>{title}</strong><span className="block">{example}</span></button>)}</div>
     </details>
-    <PhotoQuestion disabled={busy} onText={text=>{setQuery(text);show({source:"Ready to solve",text:"Review the question and press Run Core."});document.getElementById("core-question")?.focus()}}/>
+    <PhotoQuestion active={setScanning} disabled={busy} onText={text=>{setQuery(text);show({source:"",text:""});requestAnimationFrame(()=>document.getElementById("core-question")?.focus())}}/>
+    <div hidden={scanning} className="space-y-3">
     <textarea id="core-question" onFocus={()=>{void loadMethods()}} aria-label="Core study prompt" placeholder="Enter an equation or study question" rows={4} className="block w-full rounded-xl border bg-background p-3 text-base" maxLength={1500} value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);show({source:"",text:""})}}/>
     <div className="flex flex-wrap items-center gap-3"><Button disabled={busy||!query.trim()} onClick={run}>Run Core</Button>
       <span role="status">{checking?"Loading local methods…":"Qwen · "+state}</span>
@@ -140,10 +142,11 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
     </div>
     {result.text&&<div aria-live="polite" className="rounded-xl bg-muted p-3 [overflow-wrap:anywhere]"><strong>{result.source}</strong><p className="mt-2 whitespace-pre-wrap">{result.text}</p>
       {result.source.startsWith("Qwen")&&<ReportAI source="Companion" content={result.text}/>}</div>}
+    </div>
     <details><summary className="cursor-pointer font-medium underline">Enable Qwen on this device</summary>
       <p className="my-3">Optional Qwen2.5 0.5B download (~490 MB plus runtime) from Hugging Face and jsDelivr. Use Wi-Fi and a device with spare memory. Your browser may cache the files. Answers run locally and can be wrong. Leaving this page unloads the model.</p>
       <p className="mb-3 text-muted-foreground">Low on memory? Leave Qwen off and use Run Core for maths and card search without a model download.</p>
-      {!worker.current&&!checking&&<Button variant="outline" onClick={start}>Download and start Qwen</Button>}
+      {!worker.current&&!checking&&!scanning&&<Button variant="outline" onClick={start}>Download and start Qwen</Button>}
     </details>
   </section>
 }
