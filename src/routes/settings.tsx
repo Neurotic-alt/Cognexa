@@ -284,7 +284,7 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
               </select>
             </label>
             <p>On your next visit after that interval, the dashboard will remind you to review your account. Deletion always needs your confirmation.</p>
-            <p><strong>AI training is off.</strong> Cognexa does not train models on your chats, study files or recall cards. Cloud AI is off. Optional Qwen runs locally in Companion.</p>
+            <p><strong>AI training is off.</strong> Cognexa does not train models on your chats, study files or recall cards. Live AI calls for signed-in students go to Google Gemini. Optional Qwen runs locally in Companion.</p>
           </div>
           <SwitchRow
             id="analytics"

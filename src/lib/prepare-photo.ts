@@ -1,3 +1,12 @@
+/** Reads an image file as base64 without the data URL prefix. */
+export async function fileToBase64(file:File){
+  return new Promise<string>((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).replace(/^data:[^,]*,/,""));
+    reader.onerror=()=>reject(new Error("Could not read the photo."));
+    reader.readAsDataURL(file);
+  });
+}
 export async function preparePhoto(file:File){
   if(!file.size||file.size>30*1024*1024)throw Error("Choose a photo under 30 MB.");
   const url=URL.createObjectURL(file);

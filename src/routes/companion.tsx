@@ -9,9 +9,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { practiceTopicFor } from "@/lib/practice-topic";
 import { useServerFn } from "@tanstack/react-start";
+import { fileToBase64, preparePhoto } from "@/lib/prepare-photo";
 import {
   BookOpenText,
   Bot,
+  Camera,
   Info,
   Lightbulb,
   ListChecks,
@@ -45,7 +47,7 @@ import type { SubjectId } from "@/lib/data/types";
 import { newId } from "@/lib/planner";
 import { useStore } from "@/lib/store";
 import { askTutorFn } from "@/lib/tutor.functions";
-import { MAX_HISTORY_MESSAGES, MAX_QUESTION_CHARS } from "@/lib/tutor-prompt";
+import { MAX_HISTORY_MESSAGES, MAX_IMAGE_DATA_CHARS, MAX_QUESTION_CHARS } from "@/lib/tutor-prompt";
 import { MaterialPanel } from "@/components/app/MaterialPanel";
 import { askMaterialFn } from "@/lib/materials.functions";
 import { EXPLANATION_MODES, type ExplanationMode } from "@/lib/tutor-prompt";
@@ -127,6 +129,9 @@ function CompanionPage() {
   });
   const [mode, setMode] = useState<CompanionMode>(search.mode ?? "explain");
   const [input, setInput] = useState("");
+  const [photo, setPhoto] = useState<{ preview: string; mime: string; data: string } | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const cameraInput = useRef<HTMLInputElement>(null);
   const keepHistory = useStore(settingsStore)?.saveChatHistory === true;
   useEffect(() => keepHistory ? watchCompanion() : undefined, [keepHistory]);
   const saved = useStore(chatStore);
@@ -143,7 +148,28 @@ function CompanionPage() {
     setPending(false);
     setMessages(() => []);
     setSelectedMaterials([]);
+    removePhoto();
   };
+  function removePhoto() {
+    setPhoto((current) => {
+      if (current) URL.revokeObjectURL(current.preview);
+      return null;
+    });
+  }
+  async function choosePhoto(file: File) {
+    setScanning(true);
+    try {
+      const out = await preparePhoto(file);
+      const data = await fileToBase64(out);
+      if (data.length > MAX_IMAGE_DATA_CHARS) throw new Error("Photo is too large. Try a smaller image.");
+      removePhoto();
+      setPhoto({ preview: URL.createObjectURL(out), mime: "image/jpeg", data });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not open the image. Try a smaller JPG.");
+    } finally {
+      setScanning(false);
+    }
+  }
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -171,7 +197,12 @@ function CompanionPage() {
       setInput("");return;
     }
     const trimmed = text.trim();
-    if (uploadBusy || pendingRef.current || (!trimmed && sendMode !== "practice" && !selectedMaterials.length)) return;
+    const attached = photo;
+    if (attached && selectedMaterials.length) {
+      toast.info("Deselect study files to solve a photo question.");
+      return;
+    }
+    if (uploadBusy || pendingRef.current || (!trimmed && sendMode !== "practice" && !selectedMaterials.length && !attached)) return;
     const target = given ?? currentTarget();
     if (!target) return;
     const sendSubject = target.subjectId;
@@ -179,7 +210,7 @@ function CompanionPage() {
       ...(sendSubject ? { subjectId: sendSubject } : { subjectLabel: target.subjectName }),
       ...(target.topicName ? { topicLabel: target.topicName } : {}),
     };
-    const studentText = (trimmed || (selectedMaterials.length ? "Explain this uploaded page." : "Give me a practice question")).slice(0, MAX_QUESTION_CHARS);
+    const studentText = (trimmed || (attached ? "Solve the question in this photo step by step." : selectedMaterials.length ? "Explain this uploaded page." : "Give me a practice question")).slice(0, MAX_QUESTION_CHARS);
     const id = ++requestId.current;
     const scope = accountGeneration();
     const current = () => mounted.current && id === requestId.current && scope === accountGeneration();
@@ -187,7 +218,7 @@ function CompanionPage() {
     const turn = previous.filter((m) => m.role === "companion").length;
     setMessages((prev) => [
       ...prev,
-      { id: newId("m"), createdAt:new Date().toISOString(), role: "student", text: studentText, mode: sendMode, materialPaths: selectedMaterials, ...labels },
+      { id: newId("m"), createdAt:new Date().toISOString(), role: "student", text: studentText, mode: sendMode, materialPaths: selectedMaterials, ...(attached ? { photo: true } : {}), ...labels },
     ]);
     logCompanionQuestion();
     setInput("");
@@ -221,14 +252,20 @@ function CompanionPage() {
             role: m.role,
             text: (m.practice ? `${m.text}\n${m.practice.prompt}` : m.text).slice(0, MAX_QUESTION_CHARS),
           })),
+          ...(attached ? { image: { mime: attached.mime, data: attached.data } } : {}),
       };
       const result = selectedMaterials.length
         ? await askMaterial({ data: { request, paths: selectedMaterials } })
         : await askTutor({ data: request });
       if (!current()) return;
       if (!result.ok && selectedMaterials.length) throw new Error("Material analysis failed");
+      if (!result.ok && attached) {
+        toast.error("Sign in to use the AI photo solver. Your photo was not sent.");
+        setInput(studentText); pendingRef.current = false; setPending(false); return;
+      }
       if ("notices" in result && Array.isArray(result.notices)) result.notices.forEach(n => toast.info(String(n)));
 
+      if (result.ok && attached) removePhoto();
       reply = result.ok
         ? {
             role: "companion",
@@ -242,6 +279,10 @@ function CompanionPage() {
         : sample();
     } catch {
       if (!current()) return;
+      if (attached) {
+        toast.error("Couldn't reach the AI photo solver. Check your connection and try again.");
+        pendingRef.current = false; setPending(false); return;
+      }
       if (selectedMaterials.length) {
         toast.error("Couldn't analyse your materials. Your files are saved; please retry your question.");
         setInput(studentText); pendingRef.current = false; setPending(false); return;
@@ -462,7 +503,44 @@ function CompanionPage() {
               <span>{keepHistory ? "Shift + Enter for a new line" : "Chat history off · Session only"}</span>
               <span>{input.length}/{MAX_QUESTION_CHARS}</span>
             </div>
+            {photo && (
+              <div className="flex items-center gap-3 rounded-xl border bg-surface p-2">
+                <img src={photo.preview} alt="Question photo preview" className="size-14 rounded-lg object-cover" />
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="font-medium">Question photo attached</p>
+                  <p className="text-muted-foreground">The AI reads the photo and solves it step by step. Sent to Google Gemini.</p>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={removePhoto} disabled={pending}>
+                  Remove
+                </Button>
+              </div>
+            )}
+            <input
+              ref={cameraInput}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              aria-label="Photo of a question"
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0];
+                e.currentTarget.value = "";
+                if (file) void choosePhoto(file);
+              }}
+            />
             <div className="flex items-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-11 shrink-0"
+                aria-label="Scan photo"
+                title="Scan a question from a photo"
+                disabled={pending || uploadBusy || scanning || !externalAIAllowed() || !!selectedMaterials.length}
+                onClick={() => cameraInput.current?.click()}
+              >
+                <Camera />
+              </Button>
               <Textarea
                 value={input}
                 maxLength={MAX_QUESTION_CHARS}
@@ -479,7 +557,7 @@ function CompanionPage() {
                 }}
                 rows={1}
                 placeholder={
-                  !externalAIAllowed() ? "Search your cards and sample questions…" : selectedMaterials.length ? "Ask about this page or your selected notes…" : mode === "practice"
+                  !externalAIAllowed() ? "Search your cards and sample questions…" : photo ? "Add a note about the photo, or press send to solve it…" : selectedMaterials.length ? "Ask about this page or your selected notes…" : mode === "practice"
                     ? "Name a topic to be tested on, or just press send…"
                     : "Type or paste what you're studying…"
                 }
@@ -491,7 +569,7 @@ function CompanionPage() {
                 variant="hero"
                 size="icon"
                 className="size-11 shrink-0"
-                disabled={pending || uploadBusy || (!input.trim() && mode !== "practice" && !selectedMaterials.length)}
+                disabled={pending || uploadBusy || (!input.trim() && mode !== "practice" && !selectedMaterials.length && !photo)}
                 aria-label="Send"
               >
                 <Send />
@@ -517,6 +595,7 @@ function Message({
     return (
       <div className="flex justify-end">
         <div className="max-w-[85%] whitespace-pre-line rounded-2xl rounded-br-md bg-gradient-primary px-4 py-2.5 text-sm text-primary-foreground">
+          {message.photo && <span className="mb-1 block text-xs font-medium opacity-80">Photo question</span>}
           {message.text}
         </div>
       </div>

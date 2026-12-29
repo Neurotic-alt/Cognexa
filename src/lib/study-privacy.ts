@@ -1,9 +1,9 @@
 import {subMonths} from "date-fns";
 import type {ChatMessage} from "./companion";
 
-// The mixed-age app must not forward student content to external models.
-export function externalAIAllowed():boolean{return false}
-export const localNotice="Cloud AI is off. Use sample quizzes or create recall cards in a University or Single subject profile.";
+// Live AI runs for signed-in students through the server functions only.
+export function externalAIAllowed():boolean{return true}
+export const localNotice="Live AI is on for signed-in students. Photos and prompts go to Google Gemini. Guests use the on-device study library.";
 export function expireChats(rows:ChatMessage[],months:number|undefined,now:Date){
   if(!months || ![3,6,12].includes(months))return rows;
   const cutoff=subMonths(now,months).getTime();

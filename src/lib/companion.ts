@@ -38,6 +38,8 @@ export interface ChatMessage {
   practice?: QuizQuestion;
   /** The student question a companion reply answers, so quick actions can reuse it. */
   question?: string;
+  /** True when the student message solved a photographed question. The photo itself is not saved. */
+  photo?: boolean;
   /** True for pre-written sample replies, used only when the AI tutor can't be reached. */
   isDemo?: boolean;
   /** Set on sample replies shown because the AI tutor was unavailable. */

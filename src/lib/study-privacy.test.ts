@@ -4,7 +4,7 @@ import type {ChatMessage} from "./companion";
 const old:ChatMessage={role:"student",id:"old",text:"example",createdAt:"2025-04-01"};
 const recent:ChatMessage={role:"student",id:"new",text:"example"};
 const now=new Date("2026-12-27T12:30:00Z");
-it("does not allow external AI on mixed-age profiles",()=>expect(externalAIAllowed()).toBe(false));
+it("allows live AI for signed-in students",()=>expect(externalAIAllowed()).toBe(true));
 it("retains undated messages and expires only with explicit selection",()=>{
   expect(expireChats([old],0,now)).toHaveLength(1);
   expect(expireChats([old,recent],3,now)).toEqual([{...recent,createdAt:now.toISOString()}]);
