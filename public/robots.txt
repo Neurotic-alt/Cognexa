@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://revisewise-bright-ideas.lovable.app/sitemap.xml
+Sitemap: https://cognexaai.lovable.app/sitemap.xml

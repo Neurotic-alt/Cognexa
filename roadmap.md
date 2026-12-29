@@ -1,4 +1,4 @@
-# ReviseWise roadmap
+# Cognexa roadmap
 
 - [x] First build: six pages, sidebar, design system, demo data
 - [x] Phone layout fixes (Companion opens at top, compact planner days)
