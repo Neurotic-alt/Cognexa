@@ -265,7 +265,6 @@ function CompanionPage() {
       }
       if ("notices" in result && Array.isArray(result.notices)) result.notices.forEach(n => toast.info(String(n)));
 
-      if (result.ok && attached) removePhoto();
       reply = result.ok
         ? {
             role: "companion",
@@ -508,7 +507,7 @@ function CompanionPage() {
                 <img src={photo.preview} alt="Question photo preview" className="size-14 rounded-lg object-cover" />
                 <div className="min-w-0 flex-1 text-xs">
                   <p className="font-medium">Question photo attached</p>
-                  <p className="text-muted-foreground">The AI reads the photo and solves it step by step. Sent to Google Gemini.</p>
+                  <p className="text-muted-foreground">Ask follow-up questions about this photo. It stays attached so the AI can see it again. Remove it to stop sending it.</p>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={removePhoto} disabled={pending}>
                   Remove
