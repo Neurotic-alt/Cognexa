@@ -6,7 +6,6 @@ import {Button} from "@/components/ui/button";
 import type {RecallCard} from "@/lib/data/types";
 
 // Defer code and model loading until someone uses the solver.
-// Keep the old calculator available even if a chunk is offline or slow.
 const loadMethods=()=>import("@/lib/core-methods").catch(()=>null);
 
 function OfflineHelp(){return <p>Reconnect and reopen Companion to load the study tools.</p>}
@@ -28,44 +27,6 @@ function Resources(){
 }
 
 
-const calculators=[
-  {name:"Meeting point",labels:["First mass (kg)","Second mass (kg)","Distance (m)"],note:"Two bodies released from rest under mutual attraction, with no external force."},
-  {name:"Average speed",labels:["Distance (m)","Time (s)"],note:"Use total distance travelled and total elapsed time."},
-  {name:"Net force",labels:["Mass (kg)","Acceleration (m/s²)"],note:"Find the magnitude of the net force using the acceleration magnitude."},
-  {name:"Kinetic energy",labels:["Mass (kg)","Speed (m/s)"],note:"For speeds much smaller than the speed of light."}
-];
-function QuickCalculator(){
-  const [mode,select]=useState(0);
-  const [values,update]=useState(["","",""]);
-  const tool=calculators[mode]!;
-  const [a=0,b=0,d=0]=values.map(Number);
-  const x=[d*(b/(a+b)),a/b,a*b,0.5*a*b*b][mode]!;
-  const ready=tool.labels.every((_,i)=>values[i]&&Number.isFinite(Number(values[i]))&&
-    (Number(values[i])>0||((mode===1?i===0:mode>1&&i===1)&&Number(values[i])===0)))&&Number.isFinite(x)&&(mode!==0||(x>0&&x<d));
-  const fmt=(n:number)=>String(Number(n.toPrecision(8)));
-  const reset=()=>update(["","",""]);
-  return <section id="quick-calculator" className="scroll-mt-24 space-y-3 rounded-xl border p-3">
-    <div className="flex items-center justify-between"><strong>Quick calculator</strong>
-      <button type="button" className="text-sm underline" onClick={reset}>Clear values</button></div>
-    <select aria-label="Physics calculation" className="w-full rounded-lg border bg-background p-2 text-base" value={mode} onChange={e=>{select(Number(e.target.value));reset()}}>
-      {calculators.map((item,i)=><option key={item.name} value={i}>{item.name}</option>)}
-    </select>
-    <p className="text-sm text-muted-foreground">{tool.note}</p>
-    <div className="grid gap-2 sm:grid-cols-3">
-      {tool.labels.map((label,i)=>
-        <label key={label} className="min-w-0 text-sm">{label}
-          <input type="number" step="any" min="0" inputMode="decimal" value={values[i]??""}
-            className="block w-full rounded-lg border bg-background p-2 text-base"
-            onChange={e=>update(values.map((v,j)=>j===i?e.target.value:v))}/>
-        </label>)}
-    </div>
-    <div aria-live="polite" className="rounded-lg bg-muted p-3 [overflow-wrap:anywhere]">{ready?
-      mode===0?<><strong>They meet {fmt(x)} m from the first body and {fmt(d*(a/(a+b)))} m from the second.</strong>
-      <p>The centre of mass stays fixed. Its distance from the first body is {d} × {b} / ({a} + {b}) ≈ {fmt(x)} m.</p></>:
-      <strong>{mode===1?"Speed = "+a+" ÷ "+b:mode===2?"Force = "+a+" × "+b:"Energy = ½ × "+a+" × "+b+"²"} ≈ {fmt(x)} {["","m/s","N","J"][mode]}</strong>
-      :<p>Enter valid values above to see the calculation.</p>}</div>
-  </section>;
-}
 export function CorePanel({cards}:{cards:RecallCard[]}){
   const context=useRef("");
   const worker=useRef<Worker|null>(null);
@@ -170,7 +131,6 @@ export function CorePanel({cards}:{cards:RecallCard[]}){
         ["Projectile motion","A ball is launched at 20 m/s at 45 degrees. Find the range. Take g = 10 m/s²"]
       ].map(([title,example])=><button type="button" key={title} disabled={busy} className="rounded-xl border p-3 text-left hover:bg-muted" onClick={()=>{setQuery(example!);show({source:"",text:""})}}><strong>{title}</strong><span className="block">{example}</span></button>)}</div>
     </details>
-    <QuickCalculator/>
     <div className="space-y-3">
     <div>
     {result.text&&<div aria-live="polite" className="rounded-xl bg-muted p-3 [overflow-wrap:anywhere]"><strong>{result.source}</strong><p className="mt-2 whitespace-pre-wrap">{result.text}</p>
