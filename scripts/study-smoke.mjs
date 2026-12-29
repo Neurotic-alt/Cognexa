@@ -292,15 +292,8 @@ const origin = "http://127.0.0.1:"+proxy.address().port;
     await checkWidth("Library search");
     if(width===375){
       assert.equal(await button("Choose photo").count(),0);
-      for(const [label,value] of [["First mass (kg)","4"],["Second mass (kg)","6"],["Distance (m)","20"]])
-        await page.getByLabel(label,{exact:true}).fill(value);
-      await page.getByText(/They meet 12 m from the first body and 8 m/).waitFor();
-      await checkWidth("Quick calculator");
-      await page.getByLabel("Physics calculation").selectOption("1");
-      await page.getByLabel("Distance (m)",{exact:true}).fill("30");
-      await page.getByLabel("Time (s)",{exact:true}).fill("5");
-      await page.getByText(/≈ 6 m\/s/).waitFor();
-      await button("Clear values").click();
+      assert.equal(await page.locator("#quick-calculator").count(),0);
+      assert.equal(await page.getByText("Quick calculator",{exact:true}).count(),0);
       await page.getByLabel("Core study prompt").fill("42 + 15");
       await button("Run Core").click();
       await page.getByText(/Result: 57/).waitFor();
