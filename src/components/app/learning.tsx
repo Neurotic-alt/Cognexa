@@ -31,8 +31,11 @@ import {
   examsStore,
   missionDaysStore,
   quizAttemptsStore,
+  revisionCardsStore,
   tasksStore,
 } from "@/lib/data/stores";
+import { gradeRevisionCard, revisionCardsDue, type RevisionCard } from "@/lib/revision-cards";
+import { MathText } from "./RichText";
 import { getTopicName, subjectStyle } from "@/lib/data/subjects";
 import {
   achievements,
@@ -262,23 +265,41 @@ export function WeakAreasCard({ className, limit = 4 }: { className?: string; li
 export function RevisionDueCard({ className, limit = 4 }: { className?: string; limit?: number }) {
   const data = useLearningData();
   const due = data ? revisionDue(data.attempts, data.today) : [];
+  const allCards = useStore(revisionCardsStore);
+  const dueCards = data && allCards ? revisionCardsDue(allCards, data.today) : [];
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const gradeCard = (card: RevisionCard, known: boolean) => {
+    if (!data) return;
+    revisionCardsStore.set((list) =>
+      list.map((c) => (c.id === card.id ? gradeRevisionCard(card, known, data.today) : c)),
+    );
+    setRevealed((prev) => {
+      const next = { ...prev };
+      delete next[card.id];
+      return next;
+    });
+  };
   return (
     <Card className={className}>
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className="flex items-center gap-2">
           <CalendarClock className="size-4 text-info" /> Revision due
         </CardTitle>
-        {data && <span className="text-xs text-muted-foreground">{due.length} topics</span>}
+        {data && (
+          <span className="text-xs text-muted-foreground">
+            {due.length} topics · {dueCards.length} cards
+          </span>
+        )}
       </CardHeader>
       <CardContent>
         {!data ? (
           <LoadingBlock />
-        ) : due.length === 0 ? (
+        ) : due.length === 0 && dueCards.length === 0 ? (
           <EmptyState
             title="Nothing due today"
-            description="Topics come back for review a few days after each quiz."
+            description="Topics and wrong-answer cards come back for review a few days after each quiz."
           />
-        ) : (
+        ) : due.length === 0 ? null : (
           <ul className="space-y-2">
             {due.slice(0, limit).map((d) => (
               <li key={`${d.subjectId}:${d.topicId}`}>
@@ -317,6 +338,65 @@ export function RevisionDueCard({ className, limit = 4 }: { className?: string; 
         <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
           Review after 1 day if you scored under 60%, 3 days under 80%, otherwise 7 days.
         </p>
+        {data && (
+          <div className="mt-4 border-t pt-3">
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Revision cards from wrong answers{dueCards.length > 0 ? ` (${dueCards.length})` : ""}
+            </p>
+            {dueCards.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Wrong quiz answers and wrong photo answers become short cards here on their due dates.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {dueCards.slice(0, limit).map((card) => {
+                  const subjectName = card.subjectLabel ?? (card.subjectId ? getSubject(card.subjectId).name : "");
+                  return (
+                    <li key={card.id} className="rounded-xl bg-surface p-3">
+                      <p className="text-sm font-medium">
+                        <MathText text={card.question} />
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {[subjectName, card.topicLabel, card.source === "photo" ? "From photo" : "From quiz"]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                      {revealed[card.id] ? (
+                        <>
+                          <div className="mt-2 whitespace-pre-wrap rounded-lg bg-background/60 p-2.5 text-sm">
+                            <MathText text={card.answer} />
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <Button variant="outline" size="sm" onClick={() => gradeCard(card, false)}>
+                              Review tomorrow
+                            </Button>
+                            <Button size="sm" onClick={() => gradeCard(card, true)}>
+                              Got it
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <Button
+                          variant="soft"
+                          size="sm"
+                          className="mt-2"
+                          onClick={() => setRevealed((prev) => ({ ...prev, [card.id]: true }))}
+                        >
+                          Show answer
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+                {dueCards.length > limit && (
+                  <li className="pt-1 text-xs text-muted-foreground">
+                    +{dueCards.length - limit} more cards due
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

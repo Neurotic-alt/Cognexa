@@ -12,6 +12,7 @@ import {
   allActivityStore as activityStore,
   allChatStore as chatStore,
   allChatSessionsStore as chatSessionsStore,
+  allRevisionCardsStore as revisionCardsStore,
   allCustomQuizAttemptsStore as customQuizAttemptsStore,
   allExamsStore as examsStore,
   allMissionDaysStore as missionDaysStore,
@@ -35,6 +36,7 @@ const SYNCED: Record<string, PersistentStore<unknown>> = {
   "mission-days": missionDaysStore,
   "companion-chat": chatStore,
   "companion-chats": chatSessionsStore,
+  "revision-cards": revisionCardsStore,
 } as Record<string, PersistentStore<unknown>>;
 
 const SAVE_DELAY_MS = 800;

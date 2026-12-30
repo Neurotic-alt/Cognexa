@@ -1,6 +1,7 @@
 import { parseISO } from "date-fns";
 import { newId, toISODate } from "../planner";
-import { activityStore, customQuizAttemptsStore, quizAttemptsStore, tasksStore } from "./stores";
+import { activityStore, customQuizAttemptsStore, quizAttemptsStore, revisionCardsStore, tasksStore } from "./stores";
+import { cardsFromQuiz, mergeRevisionCards } from "../revision-cards";
 import { markQuiz } from "../quiz";
 import type { Marking } from "../study-context";
 import type { CustomQuizAttempt, Difficulty, QuizQuestion } from "./types";
@@ -86,6 +87,8 @@ export function recordQuiz(
     };
   });
   quizAttemptsStore.set((prev) => [...prev, ...created]);
+  const cards = cardsFromQuiz(questions, answers, new Date(takenAt));
+  if (cards.length) revisionCardsStore.set((prev) => mergeRevisionCards(prev, cards));
   return created;
 }
 
@@ -117,5 +120,7 @@ export function recordCustomQuiz(
     };
   });
   if (created.length) customQuizAttemptsStore.set((prev) => [...prev, ...created]);
+  const cards = cardsFromQuiz(questions, answers, new Date(takenAt));
+  if (cards.length) revisionCardsStore.set((prev) => mergeRevisionCards(prev, cards));
   return created;
 }

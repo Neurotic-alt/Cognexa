@@ -41,8 +41,9 @@ import {
   type CompanionMode,
 } from "@/lib/companion";
 import { logCompanionQuestion } from "@/lib/data/actions";
-import { chatStore, chatSessionsStore, settingsStore } from "@/lib/data/stores";
+import { chatStore, chatSessionsStore, revisionCardsStore, settingsStore } from "@/lib/data/stores";
 import { archiveChat, type ChatSession } from "@/lib/chat-sessions";
+import { PHOTO_QUESTION, cardKey, mergeRevisionCards, photoRevisionCard } from "@/lib/revision-cards";
 import { SUBJECTS, getSubject } from "@/lib/data/subjects";
 import { MAX_CUSTOM_CHARS, resolveStudy } from "@/lib/study-context";
 import type { SubjectId } from "@/lib/data/types";
@@ -231,7 +232,7 @@ function CompanionPage() {
       ...(sendSubject ? { subjectId: sendSubject } : { subjectLabel: target.subjectName }),
       ...(target.topicName ? { topicLabel: target.topicName } : {}),
     };
-    const studentText = (trimmed || (attached ? "Solve the question in this photo step by step." : selectedMaterials.length ? "Explain this uploaded page." : "Give me a practice question")).slice(0, MAX_QUESTION_CHARS);
+    const studentText = (trimmed || (attached ? PHOTO_QUESTION : selectedMaterials.length ? "Explain this uploaded page." : "Give me a practice question")).slice(0, MAX_QUESTION_CHARS);
     const id = ++requestId.current;
     const scope = accountGeneration();
     const current = () => mounted.current && id === requestId.current && scope === accountGeneration();
@@ -293,6 +294,7 @@ function CompanionPage() {
             mode: sendMode,
             ...labels,
             question: studentText,
+            ...(attached ? { photo: true as const } : {}),
             materialPaths: selectedMaterials,
             ...(result.practice ? { practice: result.practice } : {}),
           }
@@ -653,6 +655,7 @@ function Message({
   onAction: (mode: CompanionMode) => void;
   disabled: boolean;
 }) {
+  const [cardAdded, setCardAdded] = useState(false);
   if (message.role === "student") {
     return (
       <div className="flex justify-end">
@@ -698,15 +701,38 @@ function Message({
           </p>
         )}
         {message.library?<p className="whitespace-pre-wrap break-words">{message.text}</p>:<RichText text={message.text} />}
-        <button type="button" className="mt-2 rounded-lg border px-3 py-2 text-xs hover:bg-card"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(message.text);
-              toast.success("Answer copied");
-            } catch {
-              toast.error("Select the answer and copy it manually.");
-            }
-          }}>Copy answer</button>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" className="rounded-lg border px-3 py-2 text-xs hover:bg-card"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(message.text);
+                toast.success("Answer copied");
+              } catch {
+                toast.error("Select the answer and copy it manually.");
+              }
+            }}>Copy answer</button>
+          {message.role === "companion" && message.photo && !message.isDemo && !message.library && (
+            <button
+              type="button"
+              disabled={cardAdded}
+              className="rounded-lg border px-3 py-2 text-xs hover:bg-card disabled:opacity-60"
+              onClick={() => {
+                const card = photoRevisionCard(message.question ?? "", message.text, {
+                  ...(message.subjectId ? { subjectId: message.subjectId } : {}),
+                  ...(message.subjectLabel ? { subjectLabel: message.subjectLabel } : {}),
+                  ...(message.topicLabel ? { topicLabel: message.topicLabel } : {}),
+                });
+                if (!card) return;
+                const existed = revisionCardsStore.get().some((c) => cardKey(c.question) === cardKey(card.question));
+                revisionCardsStore.set((prev) => mergeRevisionCards(prev, [card]));
+                setCardAdded(true);
+                toast.success(existed ? "Revision card updated · comes back tomorrow" : "Revision card saved · comes back tomorrow");
+              }}
+            >
+              {cardAdded ? "Saved to revision cards" : "I got this wrong · add revision card"}
+            </button>
+          )}
+        </div>
         {!message.library && !message.isDemo && <ReportAI source="Companion" content={[message.text,message.practice?.prompt].filter(Boolean).join(" ")}/>} 
         {message.practice && <PracticeCard question={message.practice} />}
         {practice && (

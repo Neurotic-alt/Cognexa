@@ -79,6 +79,7 @@ const baseRows: Record<string, Json> = {
   "mission-days": [],
   "companion-chat": [],
   "companion-chats": [],
+  "revision-cards": [],
 };
 
 function seedAccount(uid: string, overrides: Record<string, Json> = {}) {

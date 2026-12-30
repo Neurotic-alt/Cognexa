@@ -6,6 +6,7 @@
 - [x] Your Weak Areas: concepts that need more practice
 - [x] Surprise Me: one-click personalised practice test
 - [x] Revision Due: topics due for revision (spaced review)
+- [x] Revision cards from wrong quiz answers and wrong photo answers, shown on their Revision Due dates
 - [x] Learning Achievements: personal milestones, no competition
 - [x] Quick AI Actions: explain this, give me a hint, test me, summarise this
 - [x] Weekly Learning Summary: what was learned and where it improved
