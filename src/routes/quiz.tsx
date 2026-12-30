@@ -58,6 +58,7 @@ import {
   scoreBand,
 } from "@/lib/quiz";
 import { cn } from "@/lib/utils";
+import { MathText } from "@/components/app/RichText";
 
 interface QuizSearch {
   subject?: SubjectId;
@@ -617,7 +618,7 @@ function QuizStudio() {
                     </span>
                   </div>
                 )}
-                <p className="font-medium">{q.prompt}</p>
+                <p className="font-medium"><MathText text={q.prompt} /></p>
                 {!localLabel && <ReportAI source="Quiz" content={q.prompt+" "+q.explanation}/>} 
                 <div
                   className="mt-4 grid gap-2"
@@ -659,7 +660,7 @@ function QuizStudio() {
                         >
                           {String.fromCharCode(65 + oi)}
                         </span>
-                        <span className="min-w-0 flex-1">{opt}</span>
+                        <span className="min-w-0 flex-1"><MathText text={opt} /></span>
                         {showResult && isAnswer && <CheckCircle2 className="size-4 text-success" />}
                         {showResult && picked && !isAnswer && (
                           <XCircle className="size-4 text-destructive" />
@@ -779,17 +780,17 @@ function Solution({
               <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-semibold text-primary-glow">
                 {si + 1}
               </span>
-              <span className="text-muted-foreground">{step}</span>
+              <span className="min-w-0 text-muted-foreground"><MathText text={step} /></span>
             </li>
           ))}
         </ol>
       )}
       <p className="mt-2.5">
         <span className="font-medium text-success">
-          Answer: {String.fromCharCode(65 + q.answerIndex)}. {q.options[q.answerIndex]}
+          Answer: {String.fromCharCode(65 + q.answerIndex)}. <MathText text={q.options[q.answerIndex] ?? ""} />
         </span>
         {q.explanation && q.steps?.length ? (
-          <span className="text-muted-foreground"> — {q.explanation}</span>
+          <span className="text-muted-foreground"> — <MathText text={q.explanation} /></span>
         ) : null}
       </p>
       <div className="mt-2.5 flex flex-wrap gap-1.5">

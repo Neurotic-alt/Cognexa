@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import type { QuizQuestion } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
+import { MathText } from "@/components/app/RichText";
 
 export function PracticeCard({ question }: { question: QuizQuestion }) {
   const [picked, setPicked] = useState<number | null>(null);
@@ -9,7 +10,7 @@ export function PracticeCard({ question }: { question: QuizQuestion }) {
 
   return (
     <div className="mt-3 rounded-xl border bg-background/40 p-3.5">
-      <p className="text-sm font-medium">{question.prompt}</p>
+      <p className="text-sm font-medium"><MathText text={question.prompt} /></p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         {question.options.map((opt, i) => {
           const isAnswer = i === question.answerIndex;
@@ -27,7 +28,7 @@ export function PracticeCard({ question }: { question: QuizQuestion }) {
                 answered && isPicked && !isAnswer && "border-destructive/60 bg-destructive/10",
               )}
             >
-              {opt}
+              <MathText text={opt} />
             </button>
           );
         })}
@@ -39,7 +40,7 @@ export function PracticeCard({ question }: { question: QuizQuestion }) {
           ) : (
             <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
           )}
-          {question.explanation}
+          <MathText text={question.explanation} />
         </p>
       )}
     </div>

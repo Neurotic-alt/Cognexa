@@ -60,6 +60,7 @@ export function buildQuizPrompt(topics: QuizTopicRequest[], count: number, audie
     "Each question has exactly four distinct options and one correct answerIndex (0-3).",
     "steps: ALWAYS give a worked solution in 2-5 short steps (no numbering) that a student can follow from the question to the correct answer, showing any formula, rule or calculation used. Never leave steps empty.",
     "explanation: one sentence on why the answer is correct and why the most tempting wrong option is wrong.",
+    "Write any mathematics in LaTeX: inline maths between single dollar signs like $x^2 + 1$ and display equations between double dollar signs.",
     `Do not repeat or paraphrase these previously asked questions: ${JSON.stringify(exclude)}`,
     "Be accurate and match the stated difficulty. Vary the position of the correct answer. Reply with JSON only.",
   ].join("\n");
