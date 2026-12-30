@@ -1,6 +1,7 @@
 import {useEffect} from "react";
 import {useStore,useToday} from "@/lib/store";
-import {allChatStore,settingsStore} from "@/lib/data/stores";
+import {allChatStore,allChatSessionsStore,settingsStore} from "@/lib/data/stores";
+import { expireSessions } from "@/lib/chat-sessions";
 import {expireChats,reviewDue} from "@/lib/study-privacy";
 import { useStorageWarning } from "@/lib/store";
 import { accountLoadBlocked, signOutStudent, accountGeneration, useSyncStatus } from "@/lib/data/cloud-sync";
@@ -23,6 +24,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     if(current.retentionMonths && current.saveChatHistory){
       const rows=allChatStore.get(), next=expireChats(rows,current.retentionMonths,new Date());
       if(next.length!==rows.length || next.some((m,i)=>m!==rows[i]))allChatStore.set(()=>next);
+      const chats=allChatSessionsStore.get(), kept=expireSessions(chats,current.retentionMonths,new Date());
+      if(kept.length!==chats.length || kept.some((s,i)=>s!==chats[i]))allChatSessionsStore.set(()=>kept);
     }
     const stamp=new Date().toISOString();
     if(current.reviewAfter && current.lastVisit?.slice(0,10)!==stamp.slice(0,10)){

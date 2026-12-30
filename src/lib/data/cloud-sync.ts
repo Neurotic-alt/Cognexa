@@ -11,6 +11,7 @@ import {
   allQuestionHistoryStore as questionHistoryStore,
   allActivityStore as activityStore,
   allChatStore as chatStore,
+  allChatSessionsStore as chatSessionsStore,
   allCustomQuizAttemptsStore as customQuizAttemptsStore,
   allExamsStore as examsStore,
   allMissionDaysStore as missionDaysStore,
@@ -33,6 +34,7 @@ const SYNCED: Record<string, PersistentStore<unknown>> = {
   activity: activityStore,
   "mission-days": missionDaysStore,
   "companion-chat": chatStore,
+  "companion-chats": chatSessionsStore,
 } as Record<string, PersistentStore<unknown>>;
 
 const SAVE_DELAY_MS = 800;
@@ -89,7 +91,7 @@ function valueFor(key: string): Json {
   const store = SYNCED[key];
   if (!store) return null;
   // Respect the "Keep chat history" privacy setting.
-  if (key === "companion-chat" && !settingsStore.get().saveChatHistory) return [];
+  if ((key === "companion-chat" || key === "companion-chats") && !settingsStore.get().saveChatHistory) return [];
   return store.get() as Json;
 }
 
@@ -376,7 +378,7 @@ export async function startSync(uid: string, email: string | null, name: string 
   applyingRemote = true;
   try {
     for (const [key, store] of Object.entries(SYNCED)) {
-      if (key === "companion-chat" && !settingsStore.get().saveChatHistory) {
+      if ((key === "companion-chat" || key === "companion-chats") && !settingsStore.get().saveChatHistory) {
         store.set(() => []);
       } else if (remote.has(key)) {
         store.set(() => remote.get(key));
@@ -391,7 +393,7 @@ export async function startSync(uid: string, email: string | null, name: string 
 
   for (const key of Object.keys(SYNCED)) {
     if (!remote.has(key)) queueSave(key);
-    if (key === "companion-chat" && !settingsStore.get().saveChatHistory) {
+    if ((key === "companion-chat" || key === "companion-chats") && !settingsStore.get().saveChatHistory) {
       const history = remote.get(key);
       if (Array.isArray(history) && history.length) queueSave(key, []);
     }

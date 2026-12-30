@@ -1,6 +1,7 @@
 import { createPersistentStore } from "../store";
 import { DEFAULT_SETTINGS, seedExams, seedQuizAttempts, seedTasks } from "./demo-data";
 import type { ChatMessage } from "../companion";
+import type { ChatSession } from "../chat-sessions";
 import type {
   ActivityEvent,
   CustomQuizAttempt,
@@ -35,6 +36,8 @@ export const allMissionDaysStore = createPersistentStore<string[]>("mission-days
   stringList: true,
 });
 export const allChatStore = createPersistentStore<ChatMessage[]>("companion-chat", () => []);
+/** Earlier Companion chats, kept so a new chat does not lose them. */
+export const allChatSessionsStore = createPersistentStore<ChatSession[]>("companion-chats", () => []);
 
 /** Recently asked prompts, kept per student to avoid repeated practice. */
 export const allQuestionHistoryStore = createPersistentStore<string[]>("question-history", () => [], {
@@ -100,6 +103,7 @@ export const quizAttemptsStore = profileView(allQuizAttemptsStore);
 export const customQuizAttemptsStore = profileView(allCustomQuizAttemptsStore);
 export const activityStore = profileView(allActivityStore);
 export const chatStore = profileView(allChatStore);
+export const chatSessionsStore = profileView(allChatSessionsStore);
 export const missionDaysStore = profileView(allMissionDaysStore);
 export const questionHistoryStore = profileView(allQuestionHistoryStore);
 

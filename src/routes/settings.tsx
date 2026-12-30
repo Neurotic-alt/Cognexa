@@ -1,8 +1,9 @@
-import {expireChats} from "@/lib/study-privacy";
+import { expireSessions } from "@/lib/chat-sessions";
+import { expireChats} from "@/lib/study-privacy";
 import {AccountPrivacy} from "@/components/app/AccountPrivacy";
 import { initialPlan, PlanFields, validFocus } from "@/components/app/Preparation";
 import { useSyncStatus, retryFailedSaves, signOutStudent } from "@/lib/data/cloud-sync";
-import { allChatStore, tasksStore, examsStore, quizAttemptsStore, customQuizAttemptsStore } from "@/lib/data/stores";
+import { allChatStore, allChatSessionsStore, tasksStore, examsStore, quizAttemptsStore, customQuizAttemptsStore } from "@/lib/data/stores";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Compass, Globe, Lock, Save, ShieldCheck, SlidersHorizontal, Trash2, User } from "lucide-react";
@@ -106,13 +107,13 @@ function SettingsForm({ initial }: { initial: StudentSettings }) {
     e.preventDefault();
     if(!validFocus(form.preparation)){toast.error("Enter a subject or programme and its courses.");return;}
     const name = form.name.trim().slice(0, 40);
-    if (initial.saveChatHistory && !form.saveChatHistory && allChatStore.get().length &&
+    if (initial.saveChatHistory && !form.saveChatHistory && (allChatStore.get().length || allChatSessionsStore.get().length) &&
       !window.confirm("Turn off history and clear saved Companion messages across all profiles?")) return;
     if(form.saveChatHistory && form.retentionMonths && form.retentionMonths!==initial.retentionMonths &&
       !window.confirm("Apply this chat expiry across all profiles? Older dated messages may be permanently removed."))return;
     settingsStore.set(() => ({ ...form, name }));
-    if(form.saveChatHistory && form.retentionMonths)allChatStore.set(rows=>expireChats(rows,form.retentionMonths,new Date()));
-    if (!form.saveChatHistory) allChatStore.set(() => []);
+    if(form.saveChatHistory && form.retentionMonths){allChatStore.set(rows=>expireChats(rows,form.retentionMonths,new Date()));allChatSessionsStore.set(rows=>expireSessions(rows,form.retentionMonths,new Date()));}
+    if (!form.saveChatHistory) {allChatStore.set(() => []);allChatSessionsStore.set(() => []);}
     setForm({ ...form, name });
     if (hasStorageWarning()) toast.warning("Browser storage unavailable. Check your sync status.");
     else toast.success("Settings updated");

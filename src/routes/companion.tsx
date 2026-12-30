@@ -22,6 +22,7 @@ import {
   Send,
   Sparkles,
   Target,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,8 @@ import {
   type CompanionMode,
 } from "@/lib/companion";
 import { logCompanionQuestion } from "@/lib/data/actions";
-import { chatStore, settingsStore } from "@/lib/data/stores";
+import { chatStore, chatSessionsStore, settingsStore } from "@/lib/data/stores";
+import { archiveChat, type ChatSession } from "@/lib/chat-sessions";
 import { SUBJECTS, getSubject } from "@/lib/data/subjects";
 import { MAX_CUSTOM_CHARS, resolveStudy } from "@/lib/study-context";
 import type { SubjectId } from "@/lib/data/types";
@@ -135,6 +137,7 @@ function CompanionPage() {
   const keepHistory = useStore(settingsStore)?.saveChatHistory === true;
   useEffect(() => keepHistory ? watchCompanion() : undefined, [keepHistory]);
   const saved = useStore(chatStore);
+  const savedChats = useStore(chatSessionsStore) ?? [];
   const [privateMessages, setPrivateMessages] = useState<ChatMessage[]>([]);
   const messages = keepHistory ? saved ?? [] : privateMessages;
   const requestId = useRef(0);
@@ -142,13 +145,31 @@ function CompanionPage() {
     if (keepHistory) chatStore.set(update);
     else setPrivateMessages(update);
   };
+  const archiveCurrent = () => {
+    if (!keepHistory) return;
+    const current = chatStore.get();
+    if (!current.length) return;
+    chatSessionsStore.set((sessions) => archiveChat(sessions, current));
+  };
   const clearChat = () => {
     requestId.current++;
     pendingRef.current = false;
     setPending(false);
+    archiveCurrent();
     setMessages(() => []);
     setSelectedMaterials([]);
     removePhoto();
+  };
+  const openSavedChat = (session: ChatSession) => {
+    if (pendingRef.current || uploadBusy) return;
+    requestId.current++;
+    archiveCurrent();
+    chatSessionsStore.set((sessions) => sessions.filter((s) => s.id !== session.id));
+    setMessages(() => session.messages);
+  };
+  const deleteSavedChat = (session: ChatSession) => {
+    chatSessionsStore.set((sessions) => sessions.filter((s) => s.id !== session.id));
+    toast.success("Saved chat deleted");
   };
   function removePhoto() {
     setPhoto((current) => {
@@ -362,6 +383,48 @@ function CompanionPage() {
           }}>Prepare weekly report</Button>
           <p className="text-xs text-muted-foreground">Review your last seven days of task and quiz totals. You can copy this draft for your own review.</p>
           <MaterialPanel selected={selectedMaterials} onSelect={setSelectedMaterials} onAction={prompt => void send(prompt, "explain")} disabled={pending || uploadBusy} onBusy={setUploadBusy} />
+          {keepHistory && (
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Saved chats
+              </p>
+              {savedChats.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Press New chat to move the current chat here. Open it again any time.
+                </p>
+              ) : (
+                <ul className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                  {savedChats.map((s) => (
+                    <li key={s.id} className="flex items-center gap-1 rounded-lg border bg-surface pr-1">
+                      <button
+                        type="button"
+                        onClick={() => openSavedChat(s)}
+                        disabled={pending || uploadBusy}
+                        title={s.title}
+                        className="min-w-0 flex-1 px-2.5 py-2 text-left text-xs hover:text-primary-glow disabled:opacity-50"
+                      >
+                        <span className="block truncate font-medium">{s.title}</span>
+                        <span className="block truncate text-[11px] text-muted-foreground">
+                          {s.updatedAt.slice(0, 10)} · {s.messages.length} messages
+                        </span>
+                      </button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete saved chat: ${s.title}`}
+                        title="Delete saved chat"
+                        className="size-7 shrink-0 text-muted-foreground hover:text-destructive"
+                        onClick={() => deleteSavedChat(s)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <div className="space-y-2">
             <label htmlFor="explanation-depth" className="text-xs font-medium text-muted-foreground">Explanation depth</label>
             <select id="explanation-depth" value={explanationMode} onChange={e => setExplanationMode(e.target.value as ExplanationMode)} className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm">
