@@ -413,7 +413,7 @@ function CompanionPage() {
         </aside>
 
         <section className="surface-card flex min-h-[60vh] flex-col overflow-hidden">
-          <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5" aria-live="polite">
+          <div className="flex-1 space-y-4 overflow-y-auto p-3 sm:p-5" aria-live="polite">
             {messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center py-10 text-center">
                 <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-primary shadow-glow">
@@ -593,7 +593,7 @@ function Message({
   if (message.role === "student") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-line rounded-2xl rounded-br-md bg-gradient-primary px-4 py-2.5 text-sm text-primary-foreground">
+        <div className="max-w-[95%] whitespace-pre-line rounded-2xl rounded-br-md bg-gradient-primary px-4 py-2.5 text-sm text-primary-foreground sm:max-w-[85%]">
           {message.photo && <span className="mb-1 block text-xs font-medium opacity-80">Photo question</span>}
           {message.text}
         </div>
@@ -604,10 +604,10 @@ function Message({
   const modeLabel = COMPANION_MODES.find((m) => m.id === message.mode)?.label;
   return (
     <div className="flex gap-3">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/15">
+      <span className="hidden size-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 sm:flex">
         <Bot className="size-4 text-primary-glow" />
       </span>
-      <div className="min-w-0 max-w-[90%] rounded-2xl rounded-tl-md bg-surface px-4 py-3">
+      <div className="min-w-0 w-full max-w-full rounded-2xl rounded-tl-md bg-surface px-3 py-3 sm:w-auto sm:max-w-[90%] sm:px-4">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           {message.library ? <span className="font-medium">Library results</span> : message.isDemo ? (
             <DemoBadge label="Sample response" />

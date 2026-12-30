@@ -44,7 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <FocusClock key={accountGeneration()} />
             <ThemeToggle />
           </header>
-          <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full max-w-7xl flex-1 px-2 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
             <WelcomeGate>
               {prefs?.reviewPending && ready && <div className="mb-4 rounded-xl border p-4">
                 Welcome back. You asked to review your saved data after a break.
