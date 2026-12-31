@@ -367,7 +367,7 @@ function CompanionPage() {
   // Only follow the conversation once it has started, so the page opens at the top.
   useEffect(() => {
     if (messages.length === 0) return;
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    endRef.current?.scrollIntoView({ behavior: "instant", block: "end" });
   }, [messages.length, pending]);
 
   // Keep the page behind the full-screen photo answer still.
