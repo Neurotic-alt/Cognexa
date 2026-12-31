@@ -211,7 +211,7 @@ function CompanionPage() {
     return { subjectId: r.value.subjectId, subjectName: r.value.subjectName, topicName: r.value.topicName };
   };
 
-  const send = async (text: string, sendMode: CompanionMode = mode, given?: SendTarget) => {
+  const send = async (text: string, sendMode: CompanionMode = mode, given?: SendTarget, followUp = false) => {
     if(!externalAIAllowed()){
       if(selectedMaterials.length){toast.info("File analysis is paused. Deselect files to search your study library.");return;}
       const query=text.trim();
@@ -251,7 +251,7 @@ function CompanionPage() {
     setInput("");
     pendingRef.current = true;
     setPending(true);
-    if (attached) {
+    if (attached && !followUp) {
       setFullReply(null);
       setPhotoFull(true);
     }
@@ -322,13 +322,16 @@ function CompanionPage() {
     }
     const replyMessage: ChatMessage = { id: newId("m"), createdAt: new Date().toISOString(), ...reply };
     setMessages((prev) => [...prev, replyMessage]);
-    if (attached) setFullReply(replyMessage);
+    if (attached && !followUp) setFullReply(replyMessage);
     pendingRef.current = false;
     setPending(false);
   };
 
   const askAgain = (m: ChatMessage, actionMode: CompanionMode) => {
     if (!m.question) return;
+    // A follow-up closes the full-screen photo answer and shows the new answer in the chat.
+    setPhotoFull(false);
+    setFullReply(null);
     const subjectName = m.subjectLabel ?? (m.subjectId ? getSubject(m.subjectId).name : "");
     void send(
       m.question,
@@ -336,6 +339,7 @@ function CompanionPage() {
       subjectName
         ? { subjectId: m.subjectId ?? null, subjectName, topicName: m.topicLabel ?? null }
         : undefined,
+      true,
     );
   };
 
