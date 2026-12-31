@@ -283,3 +283,8 @@
     input:not([type="checkbox"], [type="radio"]), textarea { font-size: 16px; }
   }
 }
+
+/* Hide the hosting badge on the published site. */
+#lovable-badge {
+  display: none !important;
+}
