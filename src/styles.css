@@ -196,13 +196,14 @@
   }
 
   html {
-    touch-action: manipulation;
+    /* pan-x pan-y = scrolling allowed, pinch zoom and double-tap zoom off */
+    touch-action: pan-x pan-y;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
 
   body {
-    touch-action: manipulation;
+    touch-action: pan-x pan-y;
     background-color: var(--color-background);
     background-image: var(--gradient-page);
     background-attachment: fixed;

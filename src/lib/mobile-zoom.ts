@@ -1,20 +1,46 @@
-/** Stops pinch zoom and two-finger gestures on phones. Returns a cleanup function. */
+/**
+ * Stops pinch zoom on phones without slowing normal scrolling.
+ * - iPhone Safari: blocks its gesture events.
+ * - Android Chrome: blocks touchmove only while two or more fingers are down.
+ * - One-finger scrolls never run a blocking listener.
+ * Returns a cleanup function.
+ */
 export function lockZoom(): () => void {
   if (typeof document === "undefined") return () => {};
-  const block = (e: Event) => e.preventDefault();
-  const blockMultiTouch = (e: TouchEvent) => {
+  const blockGesture = (e: Event) => e.preventDefault();
+  let pinching = false;
+  const blockPinchMove = (e: TouchEvent) => {
     if (e.touches.length > 1) e.preventDefault();
   };
-  document.addEventListener("gesturestart", block);
-  document.addEventListener("gesturechange", block);
-  document.addEventListener("gestureend", block);
-  document.addEventListener("touchstart", blockMultiTouch, { passive: false });
-  document.addEventListener("touchmove", blockMultiTouch, { passive: false });
+  const addMoveBlock = () => {
+    if (pinching) return;
+    pinching = true;
+    document.addEventListener("touchmove", blockPinchMove, { passive: false });
+  };
+  const removeMoveBlock = () => {
+    if (!pinching) return;
+    pinching = false;
+    document.removeEventListener("touchmove", blockPinchMove);
+  };
+  const onStart = (e: TouchEvent) => {
+    if (e.touches.length > 1) addMoveBlock();
+  };
+  const onEnd = (e: TouchEvent) => {
+    if (e.touches.length < 2) removeMoveBlock();
+  };
+  document.addEventListener("gesturestart", blockGesture);
+  document.addEventListener("gesturechange", blockGesture);
+  document.addEventListener("gestureend", blockGesture);
+  document.addEventListener("touchstart", onStart, { passive: true });
+  document.addEventListener("touchend", onEnd, { passive: true });
+  document.addEventListener("touchcancel", onEnd, { passive: true });
   return () => {
-    document.removeEventListener("gesturestart", block);
-    document.removeEventListener("gesturechange", block);
-    document.removeEventListener("gestureend", block);
-    document.removeEventListener("touchstart", blockMultiTouch);
-    document.removeEventListener("touchmove", blockMultiTouch);
+    removeMoveBlock();
+    document.removeEventListener("gesturestart", blockGesture);
+    document.removeEventListener("gesturechange", blockGesture);
+    document.removeEventListener("gestureend", blockGesture);
+    document.removeEventListener("touchstart", onStart);
+    document.removeEventListener("touchend", onEnd);
+    document.removeEventListener("touchcancel", onEnd);
   };
 }
