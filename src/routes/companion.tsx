@@ -23,6 +23,7 @@ import {
   Sparkles,
   Target,
   Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -133,6 +134,8 @@ function CompanionPage() {
   const [mode, setMode] = useState<CompanionMode>(search.mode ?? "explain");
   const [input, setInput] = useState("");
   const [photo, setPhoto] = useState<{ preview: string; mime: string; data: string } | null>(null);
+  const [photoFull, setPhotoFull] = useState(false);
+  const [fullReply, setFullReply] = useState<ChatMessage | null>(null);
   const [scanning, setScanning] = useState(false);
   const cameraInput = useRef<HTMLInputElement>(null);
   const keepHistory = useStore(settingsStore)?.saveChatHistory === true;
@@ -159,6 +162,8 @@ function CompanionPage() {
     archiveCurrent();
     setMessages(() => []);
     setSelectedMaterials([]);
+    setPhotoFull(false);
+    setFullReply(null);
     removePhoto();
   };
   const openSavedChat = (session: ChatSession) => {
@@ -246,6 +251,10 @@ function CompanionPage() {
     setInput("");
     pendingRef.current = true;
     setPending(true);
+    if (attached) {
+      setFullReply(null);
+      setPhotoFull(true);
+    }
 
     const s = settingsStore.get();
     const sample = (): Omit<ChatMessage, "id"> => ({
@@ -283,7 +292,7 @@ function CompanionPage() {
       if (!result.ok && selectedMaterials.length) throw new Error("Material analysis failed");
       if (!result.ok && attached) {
         toast.error("Sign in to use the AI photo solver. Your photo was not sent.");
-        setInput(studentText); pendingRef.current = false; setPending(false); return;
+        setInput(studentText); pendingRef.current = false; setPending(false); setPhotoFull(false); return;
       }
       if ("notices" in result && Array.isArray(result.notices)) result.notices.forEach(n => toast.info(String(n)));
 
@@ -303,7 +312,7 @@ function CompanionPage() {
       if (!current()) return;
       if (attached) {
         toast.error("Couldn't reach the AI photo solver. Check your connection and try again.");
-        pendingRef.current = false; setPending(false); return;
+        pendingRef.current = false; setPending(false); setPhotoFull(false); return;
       }
       if (selectedMaterials.length) {
         toast.error("Couldn't analyse your materials. Your files are saved; please retry your question.");
@@ -311,9 +320,23 @@ function CompanionPage() {
       }
       reply = sample();
     }
-    setMessages((prev) => [...prev, { id: newId("m"), createdAt:new Date().toISOString(), ...reply }]);
+    const replyMessage: ChatMessage = { id: newId("m"), createdAt: new Date().toISOString(), ...reply };
+    setMessages((prev) => [...prev, replyMessage]);
+    if (attached) setFullReply(replyMessage);
     pendingRef.current = false;
     setPending(false);
+  };
+
+  const askAgain = (m: ChatMessage, actionMode: CompanionMode) => {
+    if (!m.question) return;
+    const subjectName = m.subjectLabel ?? (m.subjectId ? getSubject(m.subjectId).name : "");
+    void send(
+      m.question,
+      actionMode,
+      subjectName
+        ? { subjectId: m.subjectId ?? null, subjectName, topicName: m.topicLabel ?? null }
+        : undefined,
+    );
   };
 
   const mounted = useRef(true);
@@ -342,6 +365,14 @@ function CompanionPage() {
     if (messages.length === 0) return;
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages.length, pending]);
+
+  // Keep the page behind the full-screen photo answer still.
+  useEffect(() => {
+    if (!photoFull) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [photoFull]);
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -514,17 +545,7 @@ function CompanionPage() {
                   key={m.id}
                   message={m}
                   disabled={pending || uploadBusy}
-                  onAction={(actionMode) => {
-                    if (!m.question) return;
-                    const subjectName = m.subjectLabel ?? (m.subjectId ? getSubject(m.subjectId).name : "");
-                    void send(
-                      m.question,
-                      actionMode,
-                      subjectName
-                        ? { subjectId: m.subjectId ?? null, subjectName, topicName: m.topicLabel ?? null }
-                        : undefined,
-                    );
-                  }}
+                  onAction={(actionMode) => askAgain(m, actionMode)}
                 />
               ))
             )}
@@ -642,6 +663,61 @@ function CompanionPage() {
           </form>
         </section>
       </div>
+
+      {photoFull && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col bg-background"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Photo answer"
+        >
+          <div className="flex items-center justify-between gap-2 border-b px-3 py-3 sm:px-6">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">Photo answer</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {fullReply ? "Answer" : scanning ? "Preparing your photo…" : "Reading your photo…"}
+              </p>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => setPhotoFull(false)}>
+              <X /> Close
+            </Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
+            {fullReply ? (
+              <div className="mx-auto w-full max-w-3xl">
+                <Message
+                  message={fullReply}
+                  disabled={pending || uploadBusy}
+                  onAction={(actionMode) => askAgain(fullReply, actionMode)}
+                  full
+                />
+              </div>
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-4 px-4 text-center">
+                {photo && (
+                  <img
+                    src={photo.preview}
+                    alt="Question photo"
+                    className="max-h-[50vh] w-auto max-w-full rounded-xl border object-contain"
+                  />
+                )}
+                <p className="text-sm text-muted-foreground">
+                  {scanning ? "Preparing your photo…" : "Reading your photo and writing the answer…"}
+                </p>
+                <span className="flex gap-1.5" aria-hidden="true">
+                  {[0, 1, 2].map((i) => (
+                    <span
+                      key={i}
+                      className="size-2 animate-pulse rounded-full bg-muted-foreground"
+                      style={{ animationDelay: `${i * 150}ms` }}
+                    />
+                  ))}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -650,10 +726,12 @@ function Message({
   message,
   onAction,
   disabled,
+  full = false,
 }: {
   message: ChatMessage;
   onAction: (mode: CompanionMode) => void;
   disabled: boolean;
+  full?: boolean;
 }) {
   const [cardAdded, setCardAdded] = useState(false);
   if (message.role === "student") {
@@ -669,11 +747,18 @@ function Message({
   const practice = practiceTopicFor(message);
   const modeLabel = COMPANION_MODES.find((m) => m.id === message.mode)?.label;
   return (
-    <div className="flex gap-3">
-      <span className="hidden size-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 sm:flex">
-        <Bot className="size-4 text-primary-glow" />
-      </span>
-      <div className="min-w-0 w-full max-w-full rounded-2xl rounded-tl-md bg-surface px-3 py-3 sm:w-auto sm:max-w-[90%] sm:px-4">
+    <div className={cn("flex gap-3", full && "block")}>
+      {!full && (
+        <span className="hidden size-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 sm:flex">
+          <Bot className="size-4 text-primary-glow" />
+        </span>
+      )}
+      <div
+        className={cn(
+          "min-w-0 w-full max-w-full rounded-2xl rounded-tl-md bg-surface px-3 py-3 sm:w-auto sm:max-w-[90%] sm:px-4",
+          full && "rounded-none bg-transparent px-0 py-0 sm:max-w-full",
+        )}
+      >
         <div className="mb-2 flex flex-wrap items-center gap-2">
           {message.library ? <span className="font-medium">Library results</span> : message.isDemo ? (
             <DemoBadge label="Sample response" />
@@ -700,9 +785,13 @@ function Message({
             again in a moment.
           </p>
         )}
-        {message.library?<p className="whitespace-pre-wrap break-words">{message.text}</p>:<RichText text={message.text} />}
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" className="rounded-lg border px-3 py-2 text-xs hover:bg-card"
+        {message.library ? (
+          <p className={cn("whitespace-pre-wrap break-words", full && "text-base")}>{message.text}</p>
+        ) : (
+          <RichText text={message.text} className={full ? "text-base leading-relaxed" : ""} />
+        )}
+        <div className={cn("mt-2 flex flex-wrap gap-2", full && "mt-4")}>
+          <button type="button" className={cn("rounded-lg border px-3 py-2 text-xs hover:bg-card", full && "px-4 py-2.5 text-sm")}
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(message.text);
@@ -715,7 +804,7 @@ function Message({
             <button
               type="button"
               disabled={cardAdded}
-              className="rounded-lg border px-3 py-2 text-xs hover:bg-card disabled:opacity-60"
+              className={cn("rounded-lg border px-3 py-2 text-xs hover:bg-card disabled:opacity-60", full && "px-4 py-2.5 text-sm")}
               onClick={() => {
                 const card = photoRevisionCard(message.question ?? "", message.text, {
                   ...(message.subjectId ? { subjectId: message.subjectId } : {}),

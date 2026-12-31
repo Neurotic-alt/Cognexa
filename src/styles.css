@@ -195,7 +195,14 @@
     border-color: var(--color-border);
   }
 
+  html {
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
+    touch-action: manipulation;
     background-color: var(--color-background);
     background-image: var(--gradient-page);
     background-attachment: fixed;

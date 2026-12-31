@@ -87,7 +87,7 @@ export function MathText({ text }: { text: string }) {
  * Safe formatter for tutor replies: paragraphs, "- " / "* " bullets, numbered
  * lines, **bold**, `code` and LaTeX maths. Never renders raw HTML from the model.
  */
-export function RichText({ text }: { text: string }) {
+export function RichText({ text, className }: { text: string; className?: string }) {
   const { clean, nodes } = tokenizeMath(text);
   const lines = clean.replace(/\r/g, "").split("\n");
   const blocks: ReactNode[] = [];
@@ -145,5 +145,9 @@ export function RichText({ text }: { text: string }) {
   }
   flush();
   if (code) renderCode(code);
-  return <div className="min-w-0 [overflow-wrap:anywhere] space-y-2 text-sm leading-relaxed">{blocks}</div>;
+  return (
+    <div className={`min-w-0 [overflow-wrap:anywhere] space-y-2 text-sm leading-relaxed ${className ?? ""}`}>
+      {blocks}
+    </div>
+  );
 }

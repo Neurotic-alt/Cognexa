@@ -3,6 +3,7 @@ import {useStore,useToday} from "@/lib/store";
 import {allChatStore,allChatSessionsStore,settingsStore} from "@/lib/data/stores";
 import { expireSessions } from "@/lib/chat-sessions";
 import {expireChats,reviewDue} from "@/lib/study-privacy";
+import { lockZoom } from "@/lib/mobile-zoom";
 import { useStorageWarning } from "@/lib/store";
 import { accountLoadBlocked, signOutStudent, accountGeneration, useSyncStatus } from "@/lib/data/cloud-sync";
 import { FocusClock } from "./FocusClock";
@@ -18,6 +19,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const prefs=useStore(settingsStore);
   const today=useToday();
   const ready=sync.state==="saved"||sync.state==="guest";
+  useEffect(() => lockZoom(), []);
   useEffect(()=>{
     if(!ready||!today)return;
     const current=settingsStore.get();
